@@ -22,6 +22,79 @@ Restore access to that existing workspace before rebuilding or reconstructing wo
 Do not restart from the old Phaser design: this repository is now Godot 4.3 /
 GDScript, with a TypeScript parity oracle and Node API.
 
+
+## Latest resume checkpoint — 2026-12-03
+
+The workspace became available again, all prior edits survived, and the remote
+recovery commit was fast-forwarded into the local branch. The implementation was
+then saved in local commit
+`b0a97cd` (`Improve world art, crow animation, gameplay reliability and asset tooling`),
+131 files changed. Its tree is `687383dfa3b22204f28b6161c9c333fef3e561d6`.
+
+**The workspace disconnected a second time before implementation upload and final
+browser acceptance completed. The remote branch still contains recovery records,
+not the implementation.**
+
+Observed work during the restored session:
+
+- The obsolete Sugarstorm palette waiver and completed air-pose/board-frame
+  roadmap entries were removed before local commit b0a97cd.
+- Full pinned Godot gate: 405 test methods passed across 56 suites; six of seven
+  integration probes passed. The shooting probe found a real regression.
+- Gumsnap's 32x32 hostile contact box sat below the unchanged laser path. The
+  fix adds a separate 32x48 player-projectile target inside the visible
+  body/crown envelope. Hostile contact remains 32x32; muzzle, weapon speed,
+  rewards, placements and enemy motion remain unchanged.
+- After that correction: all 406 unit test methods passed across 56 suites;
+  no SCRIPT ERROR. Focused real ShootProbe passed with coins 0 to 2.
+- The three corrected files are still uncommitted after b0a97cd:
+  `godot/scripts/entities/enemy_art.gd`,
+  `godot/data/registries/sprite_registry.json`,
+  `godot/tests/test_enemy_art.gd`.
+- The new regression checks the projectile target against actual opaque art
+  bounds, unchanged hostile contact, and projectile-only collision flags.
+- Asset and hardcode guards and git diff --check passed. The original full
+  gate log intentionally retains its discovered shooting failure; the separate
+  focused rerun records the correction. Existing documented asset/engine warnings
+  and one existing vacuous-test notice remain.
+- Final representative CPU probes were 2.721 ms density / 7.000 ms combat,
+  below the existing 12 ms compute budget. Combat exercised spitter, poison,
+  puddle and laser. These are headless CPU measurements, not rendered FPS.
+- Independent code review found no blocker in effect ownership, capture
+  staging or collision lifetime; the Gumsnap correction was separately reviewed.
+- Shardling is a registered unused asset. Prism maps contain no enemies.
+  Its future combat interaction needs a separate decision before placement.
+- A fresh five-world tablet review export/capture was launched. The command
+  exited before disconnection, but its output/result could not be read.
+  Do not claim this capture run passed without inspecting the retained log.
+- Chromium was re-extracted to /tmp/chromium; it may need re-extraction again
+  after workspace recreation.
+
+Additional retained files beneath `/workspace/scratch/5925cce4ace8/`:
+
+- `verification/final-godot.log` — full run, including the discovered shooting failure.
+- `verification/final-shoot.log` — corrected real shooting probe.
+- `verification/final-shoot-unit.log` — 406-method unit rerun.
+- `verification/final-worlds-run.log` and `verification/final-worlds/`
+  — final capture attempt; result not yet inspected.
+- `verification/git-source-manifest.json` — upload manifest for b0a97cd only;
+  regenerate it after the three-file correction and latest remote checkpoint.
+
+GitHub persistence observations:
+
+- The small runtime Gumsnap PNG blob upload succeeded with SHA
+  `1b691eb949215707082719ef344e778e237b1410`; it is not yet attached to a commit.
+- The concept image blob expected at
+  `ece5d7bf2db81f76cdf8a795359ef6863afc1fc6` was checked after the second
+  interruption and returned 404. Do not assume the larger upload or subsequent
+  mutations completed.
+- Fetch the latest remote branch before resuming. Keep local b0a97cd and the
+  three-file correction; integrate this updated record without discarding them.
+
+Resume with persistence, final visual acceptance, shipped export/fingerprint,
+exported-browser smoke and a verified draft PR. No production merge or deployment
+has occurred.
+
 ## Product decisions
 
 - Preserve Hörmann: bright, brave, kind, child-first maths platforming.
@@ -196,8 +269,9 @@ Details in the local `reports/refactor/OWL_CONTENT_REPAIR.md`.
   checks pass. Palette conformity93.5/95.5/91.7/100/99.1 percent by the existing
   checker. Remove Sugarstorm's obsolete waiver only after final acceptance.
 
-No single final integrated test/export pass covering the last content, edge-cue
-and terrain changes had completed when the environment disconnected.
+The first interruption preceded final integration. The latest resume checkpoint
+above supersedes these intermediate test counts and records the subsequently
+verified shooting correction; final exported-browser acceptance remains pending.
 
 ## Resume checklist
 
