@@ -50,6 +50,8 @@ var _was_on_floor := true
 var _step_travel := 0.0
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
+var _pose_held := false
+var _pose_was_playing := false
 @onready var _body: CollisionShape2D = $CollisionShape2D
 
 ## DRAWN BETWEEN PHYSICS TICKS, and it has to ask: the root opts every node out
@@ -356,6 +358,22 @@ func _shoot() -> void:
 		var muzzle := ThemeManager.get_color_value("muzzle")
 		muzzle.a = Config.fx("muzzle_flash_alpha", 0.25)
 		game.flash_screen(muzzle, Config.fx("muzzle_flash_duration", 0.05))
+
+## Hold the crow on the frame it is showing, or let it move again.
+##
+## The crow's half of the hitstop (BRAND 9.3). The Game holds it for exactly as
+## long as a DeathBeat has the world -- physics is already off then, so no input
+## is being taken that this could eat -- and without it the crow went on running
+## on the spot under the beat that says "the world freezes".
+func hold_pose(held: bool) -> void:
+	if held == _pose_held:
+		return
+	_pose_held = held
+	if held:
+		_pose_was_playing = _sprite.is_playing()
+		_sprite.pause()
+	elif _pose_was_playing:
+		_sprite.play()
 
 func _find_game() -> Node:
 	var n := get_parent()

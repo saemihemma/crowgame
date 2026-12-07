@@ -14,6 +14,11 @@
     "width_px": 48
   },
   "flash_alpha_ceiling": 0.4,
+  "_hitstop_comment": "BRAND 9.3: a hit holds its VICTIM on the frame it was hit on, in ms. enemy_defeat_ms is how long a shot enemy stands there whole before it pops (the crow and its controls run straight through it). player_hurt_ms is how long the stumble or last-life beat shows the frozen level clean before its shade and words fade in; it only delays that fade-in and never makes the beat longer. Neither touches the game clock. 0 turns one off.",
+  "hitstop": {
+    "enemy_defeat_ms": 60,
+    "player_hurt_ms": 120
+  },
   "muzzle_flash_duration": 0.05,
   "_death_comment": "The beat after a child loses the crow. HOW LONG it lasts is not here -- it is `death.hold_ms` in feature_flags.json, because the right length for a five-year-old is an open question rather than a tuned constant. These are the things that do not depend on the answer. The fade in and out are each a fifth of the total and the hold is the rest, derived rather than tuned, so the beat always adds up to what hold_ms says.",
   "death": {

@@ -83,14 +83,19 @@ func kill() -> void:
 	# never say.
 	AudioManager.detach_loop(_skitter)
 	AudioManager.play_event_at("enemy_defeat", self)
+	# The sound and the coins land on the hit; the roach stands there whole for
+	# a few frames before it pops, which is what makes the hit read as a hit.
+	var game := _find_game()
+	if game != null and game.has_method("award_enemy_coins"):
+		game.award_enemy_coins(coin_reward)
+	DopamineFX.hitstop(self, _sprite, DopamineFX.enemy_hitstop_seconds(), _pop)
+
+func _pop() -> void:
 	# Death burst + "+N" coin fly-up (GameScene.killEnemy feedback).
 	var fx_parent := get_parent()
 	if fx_parent != null:
 		DopamineFX.burst(fx_parent, global_position + Vector2(0, -24), ThemeManager.get_color_value("enemy_pop"), 18)
 		DopamineFX.number_fly_up(fx_parent, global_position + Vector2(-10, -52), "+%d" % coin_reward)
-	var game := _find_game()
-	if game != null and game.has_method("award_enemy_coins"):
-		game.award_enemy_coins(coin_reward)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_sprite, "modulate:a", 0.0, 0.2)
 	tw.tween_property(_sprite, "scale", Vector2(0.5, 0.5), 0.2)

@@ -45,3 +45,15 @@ func test_no_flash_is_brighter_than_the_brand_ceiling() -> void:
 	for key in fx.keys():
 		if String(key).ends_with("_flash_alpha"):
 			assert_true(float(fx[key]) <= ceiling, "%s under the ceiling" % key)
+
+## BRAND 9.3: a hit holds its victim for a few frames. The enemy's is the `snap`
+## rung (80ms or under) so a shot never feels like lag, and the crow's own is the
+## longer of the two because losing a heart is the heavier event.
+func test_hitstop_is_short_and_the_crows_is_the_longer() -> void:
+	var c := _cfg()
+	var enemy := float(c.fx("hitstop/enemy_defeat_ms", -1.0))
+	var crow := float(c.fx("hitstop/player_hurt_ms", -1.0))
+	assert_true(enemy >= 0.0 and enemy <= 80.0, "enemy hitstop is a snap (got %s)" % enemy)
+	assert_true(crow > enemy, "the crow's is the heavier beat (got %s)" % crow)
+	assert_true(crow / 1000.0 < DeathBeat.hold_seconds() * 0.5,
+		"and comes out of the stumble beat's own length rather than adding to it")

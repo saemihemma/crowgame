@@ -357,6 +357,9 @@ func _physics_process(delta: float) -> void:
 ## However the level is left. See EventBus.level_exited.
 func _exit_tree() -> void:
 	EventBus.level_exited.emit()
+	# The duck belongs to this level's overlays and beats. Leaving in the middle
+	# of one must not hand the next screen a track that is still turned down.
+	AudioManager.duck_music(false)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and not is_math_challenge_active():
@@ -409,7 +412,8 @@ func _toggle_pause() -> void:
 	_pause_overlay.tree_exited.connect(func():
 		_set_touch_visible(true)
 		AudioManager.play_event("pause_close")
-		AudioManager.duck_music(false))
+		# Not simply "off": a beat or a board can still be up under the card.
+		AudioManager.duck_music(_overlay_up() or _in_beat))
 	add_child(_pause_overlay)
 	AudioManager.play_event("pause_open")
 	AudioManager.duck_music(true)
@@ -849,6 +853,13 @@ func _overlay_up() -> bool:
 func _refresh_holds() -> void:
 	if _player:
 		_player.set_physics_process(not (_overlay_up() or _in_beat or transitioning))
+		# The crow's own hitstop: held on the frame it was hit on for as long as
+		# the beat has the world. Its physics is already off, so nothing the
+		# child presses is being taken that this could swallow.
+		_player.hold_pose(_in_beat)
+	# The music sits back under whatever is holding the world -- a board, a
+	# lesson, and now a beat, which used to play over the level's track at full.
+	AudioManager.duck_music(_music_held())
 	# A hit arrives inside a physics callback (a hitbox's body_entered), and the
 	# engine refuses to take bodies out of the physics space from in there. So
 	# from a physics tick the hostiles are held at the END of that tick; it reads
@@ -858,6 +869,10 @@ func _refresh_holds() -> void:
 		_hold_hostiles.call_deferred()
 	else:
 		_hold_hostiles()
+
+## Whether anything on screen wants the level's track out of the way.
+func _music_held() -> bool:
+	return _overlay_up() or _in_beat or is_instance_valid(_pause_overlay)
 
 func _hold_hostiles() -> void:
 	if not is_inside_tree():

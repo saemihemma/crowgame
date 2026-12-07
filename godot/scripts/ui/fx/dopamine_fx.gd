@@ -54,6 +54,29 @@ static func trail_material(dir: int) -> ParticleProcessMaterial:
 		_trail_materials[dir] = mat
 	return _trail_materials[dir]
 
+## Hitstop, on the VICTIM only (BRAND 9.3): hold `sprite` on the frame it was hit
+## on for `seconds`, then run `then` -- the pop, the burst, the fade.
+##
+## Deliberately not Engine.time_scale. Slowing the clock would hold the crow and
+## swallow whatever the child pressed in those frames, would stall every tween
+## on screen, and would outlive a scene change if anything interrupted it. Here
+## only the thing that was hit stops; the tween belongs to the victim, so it
+## waits with it when the world is held for a board and dies with it if the
+## level is torn down.
+static func hitstop(victim: Node, sprite: Node, seconds: float, then: Callable) -> void:
+	if seconds <= 0.0 or not victim.is_inside_tree():
+		then.call()
+		return
+	if sprite is AnimatedSprite2D:
+		(sprite as AnimatedSprite2D).pause()
+	var tw := victim.create_tween()
+	tw.tween_interval(seconds)
+	tw.tween_callback(then)
+
+## How long a defeated enemy is held before it pops, from fx_tuning.
+static func enemy_hitstop_seconds() -> float:
+	return maxf(0.0, float(Config.fx("hitstop/enemy_defeat_ms", 60.0)) / 1000.0)
+
 ## A short burst of colored particles at a world position (e.g. coin pickup).
 static func burst(parent: Node, pos: Vector2, color: Color = Color.WHITE, amount := 14) -> void:
 	if parent == null or not parent.is_inside_tree():

@@ -121,14 +121,18 @@ func kill() -> void:
 	_dead = true
 	_hitbox.set_deferred("monitoring", false)
 	AudioManager.play_event_at("enemy_defeat", self)
+	var game := _find_game()
+	if game != null and game.has_method("award_enemy_coins"):
+		game.award_enemy_coins(coin_reward)
+	# Held whole for a few frames, then the pop. See DopamineFX.hitstop.
+	DopamineFX.hitstop(self, _sprite, DopamineFX.enemy_hitstop_seconds(), _pop)
+
+func _pop() -> void:
 	var fx_parent := get_parent()
 	if fx_parent != null:
 		DopamineFX.burst(fx_parent, global_position + Vector2(0, -24),
 			ThemeManager.get_color_value("hazard"), int(Config.fx("burst/enemy", 20)))
 		DopamineFX.number_fly_up(fx_parent, global_position + Vector2(-10, -52), "+%d" % coin_reward)
-	var game := _find_game()
-	if game != null and game.has_method("award_enemy_coins"):
-		game.award_enemy_coins(coin_reward)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(_sprite, "modulate:a", 0.0, 0.2)
 	tw.tween_property(_sprite, "scale", Vector2(0.5, 0.5), 0.2)

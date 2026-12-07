@@ -13,6 +13,13 @@ var _frames := 0
 var _enemy: Node2D
 var _coins_before := 0
 var _fired := false
+## The physics frame the enemy was first seen dead on, and whether it was still
+## whole a couple of frames later: the hitstop (BRAND 9.3).
+var _dead_at := -1
+var _held_whole := false
+## Frames after the hit at which the enemy must still be standing there whole.
+## Two ticks is 33ms against a 60ms hitstop, so a slow frame cannot fail it.
+const HELD_FRAMES := 2
 
 func _ready() -> void:
 	_game = GAME_SCENE.instantiate()
@@ -34,17 +41,24 @@ func _physics_process(_delta: float) -> void:
 		player._shoot()
 		_fired = true
 		return
+	if _fired and _dead_at < 0 and is_instance_valid(_enemy) and bool(_enemy.is_dead()):
+		_dead_at = _frames
+	if _dead_at >= 0 and _frames == _dead_at + HELD_FRAMES:
+		var sprite: Node2D = _enemy.get_node("Sprite") if is_instance_valid(_enemy) else null
+		_held_whole = sprite != null and is_equal_approx(sprite.modulate.a, 1.0) \
+			and _game.get_player().is_physics_processing()
 	if _fired and _frames >= MAX_FRAMES:
-		var killed: bool = not is_instance_valid(_enemy) or bool(_enemy.is_dead())
+		var gone: bool = not is_instance_valid(_enemy)
 		var got_coins: bool = int(_game.coin_count) > _coins_before
-		if killed and got_coins:
+		if gone and got_coins and _held_whole:
 			_finish(true, "")
 		else:
-			_finish(false, "killed=%s coins(%d->%d)" % [str(killed), _coins_before, _game.coin_count])
+			_finish(false, "gone=%s held_whole=%s coins(%d->%d)" % [
+				str(gone), str(_held_whole), _coins_before, _game.coin_count])
 
 func _finish(ok: bool, msg: String) -> void:
 	if ok:
-		print("[pass] shoot_probe: laser killed enemy, coins %d -> %d" % [_coins_before, _game.coin_count])
+		print("[pass] shoot_probe: laser killed enemy after a held frame, coins %d -> %d" % [_coins_before, _game.coin_count])
 	else:
 		print("[FAIL] shoot_probe: %s" % msg)
 	get_tree().quit(0 if ok else 1)

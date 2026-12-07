@@ -96,6 +96,20 @@ func _shade_colour() -> Color:
 	c.a = float(Config.fx("death/shade_alpha", 0.55))
 	return c
 
+## The hitstop (fx_tuning hitstop/player_hurt_ms, BRAND 9.3): how long the beat
+## shows the frozen level clean -- the crow on the frame it was hit on, no shade,
+## no word -- before anything fades in.
+##
+## It delays the fade-in and nothing else, and is capped so the fade still
+## finishes inside the beat's opening, so the beat is exactly as long with it as
+## without it. A heavier-feeling hit must not cost a child a longer wait.
+static func still_seconds(total: float) -> float:
+	return clampf(float(Config.fx("hitstop/player_hurt_ms", 120.0)) / 1000.0,
+		0.0, total - total * FADE_SHARE)
+
+## How much of the beat each fade takes, in and out.
+const FADE_SHARE := 0.2
+
 ## Fade in, hold, fade out -- and the hold is the part that matters.
 ##
 ## The thirds are derived from the one tuned duration rather than tuned
@@ -111,13 +125,14 @@ func _play() -> void:
 		queue_free()
 		return
 
-	var fade := total * 0.2
+	var fade := total * FADE_SHARE
 	var hold := total - fade * 2.0
+	var still := still_seconds(total)
 	var rise := float(Config.fx("death/text_rise_px", 28.0))
 
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(_shade, "modulate:a", 1.0, fade)
-	tw.tween_property(_label, "modulate:a", 1.0, fade)
+	tw.tween_property(_shade, "modulate:a", 1.0, fade).set_delay(still)
+	tw.tween_property(_label, "modulate:a", 1.0, fade).set_delay(still)
 	# The text drifts up across the WHOLE beat, not just the fade: a word that
 	# arrives and then sits still reads as a frozen frame rather than a moment.
 	tw.tween_property(_label, "position:y", -rise, total).set_trans(Tween.TRANS_QUAD)

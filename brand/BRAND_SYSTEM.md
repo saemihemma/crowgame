@@ -711,9 +711,12 @@ Anything that lands, gets hit, or is collected deforms. Volume is preserved —
 
 ### 9.3 Hitstop
 
-Freeze the whole scene for **60ms** on enemy defeat and **120ms** on player
-damage. Two lines of code, and it is the single largest per-effort upgrade in
-"game feel" available anywhere in this document.
+Hold the thing that was hit for **60ms** on enemy defeat and **120ms** on player
+damage (`hitstop` in `fx_tuning.json`). It is the single largest per-effort
+upgrade in "game feel" available anywhere in this document. Only the victim
+holds: a shot enemy stands whole before it pops while Hörmann and his controls
+run on, and his own 120ms is the clean frozen frame that opens the stumble
+beat. Never slow the game clock for it.
 
 ### 9.4 Camera
 

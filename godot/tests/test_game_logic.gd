@@ -604,3 +604,88 @@ func test_a_hit_does_not_shake_the_camera_under_reduced_motion() -> void:
 	assert_true(g._hurt_vignette.modulate.a > 0.0, "who still gets the border pulse")
 	g.free()
 	_set_reduced_motion(was)
+
+# ─── Hitstop and the heavy beat ───────────────────────────
+# BRAND 9.3 asks for a few held frames on a hit. It is the VICTIM that holds --
+# an enemy that was shot, or the crow inside a beat that already has it -- and
+# never the game clock: the crow and its controls run through an enemy's.
+
+func _bursts_in(parent: Node) -> int:
+	var n := 0
+	for child in parent.get_children():
+		if child is GPUParticles2D:
+			n += 1
+	return n
+
+func test_a_shot_enemy_holds_its_frame_before_it_pops() -> void:
+	var g := _make_game_in("level_07")
+	var enemies := _enemies_of(g)
+	assert_true(enemies.size() > 0, "level_07 has patrols")
+	var enemy: Node = enemies[0]
+	var sprite: Node2D = enemy.get_node("Sprite")
+	var scale_before := sprite.scale
+	var bursts_before := _bursts_in(enemy.get_parent())
+	var coins_before: int = g.coin_count
+	enemy.kill()
+	assert_true(enemy.is_dead(), "dead on the hit")
+	assert_eq(g.coin_count, coins_before + int(enemy.coin_reward), "and paid on the hit")
+	assert_almost_eq(sprite.modulate.a, 1.0, 0.0001, "but still whole")
+	assert_eq(sprite.scale, scale_before, "and still its own size")
+	assert_eq(_bursts_in(enemy.get_parent()), bursts_before,
+		"with no burst yet: the pop comes after the held frames")
+	if sprite is AnimatedSprite2D:
+		assert_true(not (sprite as AnimatedSprite2D).is_playing(), "held on the frame it was hit on")
+	assert_true(g.get_player().is_physics_processing(), "the crow is not held for an enemy's hitstop")
+	assert_almost_eq(Engine.time_scale, 1.0, 0.0001, "and the clock is never touched")
+	g.free()
+
+func test_the_music_sits_back_for_a_stumble_and_returns_after_it() -> void:
+	var g := _make_game()
+	assert_true(not AudioManager._ducked, "full level music in play")
+	g.hurt_player()
+	assert_true(AudioManager._ducked, "ducked under the stumble beat")
+	_death_beat_of(g).finished.emit()
+	assert_true(not AudioManager._ducked, "and back when the beat hands the crow back")
+	g.free()
+
+func test_the_music_stays_back_while_a_board_outlasts_the_beat() -> void:
+	var g := _make_game()
+	g.hurt_player()
+	var beat := _death_beat_of(g)
+	var board := _open_board(g)
+	beat.finished.emit()
+	assert_true(AudioManager._ducked, "the board still wants it quiet")
+	board._close()
+	assert_true(not AudioManager._ducked, "the last thing to go lifts the duck")
+	g.free()
+
+func test_the_music_sits_back_for_the_last_heart_and_leaving_lifts_it() -> void:
+	var g := _make_game()
+	g.lives = 1
+	g.hurt_player()
+	assert_true(AudioManager._ducked, "ducked under the last-life beat")
+	g.free()
+	assert_true(not AudioManager._ducked, "a level that is left does not leave the music ducked")
+
+func test_the_crow_holds_its_pose_for_the_beat() -> void:
+	var g := _make_game()
+	var sprite: AnimatedSprite2D = g.get_player().get_node("Sprite")
+	assert_true(sprite.is_playing(), "animating in play")
+	g.hurt_player()
+	assert_true(not sprite.is_playing(), "held on the frame it was hit on")
+	_death_beat_of(g).finished.emit()
+	assert_true(sprite.is_playing(), "and moving again with the blink")
+	g.free()
+
+## The held frames delay the beat's fade-in and nothing else, so they can never
+## be tuned into a longer wait for the child.
+func test_the_hitstop_is_inside_the_beat_not_added_to_it() -> void:
+	var total := 1.2
+	var still: float = DeathBeat.still_seconds(total)
+	assert_almost_eq(still, float(Config.fx("hitstop/player_hurt_ms")) / 1000.0, 0.0001,
+		"the beat opens on the held frame")
+	assert_true(still + total * DeathBeat.FADE_SHARE <= total, "and has faded in before its opening ends")
+	var short: float = DeathBeat.still_seconds(0.1)
+	assert_true(short >= 0.0 and short + 0.1 * DeathBeat.FADE_SHARE <= 0.1 + 0.0001,
+		"even when the beat is tuned shorter than the hitstop")
+	assert_almost_eq(DeathBeat.still_seconds(0.0), 0.0, 0.0001, "and a beat that is off has none")
