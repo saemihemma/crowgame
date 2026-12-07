@@ -274,14 +274,14 @@ func _paint_sky() -> void:
 	_paint_parallax()
 
 
-## Three mountain ranges behind the world, in this world's own palette.
+## Three scenery strips behind the world, in this world's own palette.
 ##
 ## The sky was a two-stop gradient and nothing else, so every level was a
 ## coloured void with platforms floating in it. The `far`, `mid` and `deep`
 ## palette roles have existed since the themes were written and nothing had ever
 ## read them (brand/ASSET_MANIFEST.md Priority 1).
 ##
-## The three scroll at different rates, which is the whole trick: the far range
+## The three scroll at different rates, which is the whole trick: the far strip
 ## barely moves, the near one nearly keeps up with the world, and the difference
 ## between them is what the eye reads as depth. They sit on the sky's own
 ## CanvasLayer so they stay behind everything without any other node having to
@@ -289,8 +289,8 @@ func _paint_sky() -> void:
 ##
 ## Missing art is not an error: a world with no strips simply keeps the gradient
 ## it had before, which is what every world looked like until now.
-## Only the scroll rate differs here. Each strip already carries its own ridge
-## height inside the texture - far is drawn high in the image, near is drawn low
+## Only the scroll rate differs here. Each strip already carries its own height
+## inside the texture - far is drawn high in the image, near is drawn low
 ## - so all three share one horizon and the art does the layering.
 const PARALLAX_BANDS := [
 	{"file": "far", "scroll": 0.10},
