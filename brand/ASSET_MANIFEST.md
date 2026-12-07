@@ -100,21 +100,22 @@ Two things it deliberately does not claim:
   is the thing that matters when new art lands: every colour in the file is one
   its own theme actually declares.
 
-`sugarstorm` is currently waived and named as such, because its tileset uses a
-plum family (`#613049`, 1640 px, 45.6 away) that `theme_sugarstorm.json` does
-not declare. Either the art or the token file is wrong; that is an art call.
+No world is waived. `sugarstorm` was, while its tileset shaded pink toward black
+into a plum family (`#613049`) that `theme_sugarstorm.json` never declares; the
+redraw takes every dark from the theme's own purples and is held to the same bar
+as the rest.
 
 `tools/verify_palettes.py` remains complementary: it proves the token
 files are internally lawful, this proves the pixels match them.
 
 ---
 
-## Priority 0 - the five tilesets — **DONE, as placeholders**
+## Priority 0 - the five tilesets — **generated, not hand-authored**
 
 Five generated tilesets ship at `godot/assets/tilesets/<world>_tiles.png`, each
 level points at its own, and no two levels share a ground any more. They are
-**art-directed placeholders, not finished art** - see the honest grades at the
-bottom of this section. Replacing them is the highest-value art work available.
+drawn by `tools/gen_tilesets.mjs`, one material per world, and are **not
+hand-authored art** - see the grades at the bottom of this section.
 
 ### The real geometry contract
 
@@ -128,13 +129,15 @@ order. **That was wrong.** The truth, read out of the compiled level JSON and `g
 | Index **0** | ground surface - the top row of a `ground` platform |
 | Index **1** | ground fill - every row below a ground platform |
 | Index **2** | floating platform - a whole `platform`, one tile tall |
-| Index 3-15 | **never placed.** Reserved |
+| Index 3-4 | left and right end cap of a ground run |
+| Index 5-6 | left and right end cap of a platform run |
+| Index 7-9 | scatter marks, transparent, placed sparsely in the `decoration` layer |
+| Index 10-15 | **never placed.** Reserved |
 
-**Only three tiles are ever used.** Drawing more is wasted effort until the
-compiler learns to place them; it emits an empty `decoration` layer today and
-never populates it (tracked in `roadmap.md`).
+`tools/level_compiler.ts` places all of the above, and
+`godot/data/tilesets/tileset_manifest.json` names each index's role.
 
-Three constraints that follow from this, and they are not stylistic:
+Three constraints that follow from the repeat, and they are not stylistic:
 
 - **Index 0 and 2 must tile seamlessly on x**; index 1 must tile on **both**
   axes. A ground run is one tile repeated across the whole screen.
@@ -168,64 +171,78 @@ The generator that made the current placeholders is `tools/gen_tilesets.mjs`
 (`node tools/gen_tilesets.mjs`, or `--check` to verify the manifest is current).
 It writes both runtimes. Deleting it once real art lands costs nothing.
 
-### Honest grades
+### Grades
 
-Judged in-game at 1x, not on a magnified contact sheet:
+Every defect the previous sheets were marked down for was redrawn against:
+Emberwood's minty grass and busy soil, Sugarstorm's thin plank band and
+undeclared plum, Geyserworks' void fill and concrete-looking top, Prism Hollow's
+recurring facet motif, Aurora Spire's washed-out stone. Each world now has its
+own material - turf over layered soil, cracked basalt with a cyan vein, a candy
+boardwalk on a braced frame, riveted plate over brick, frosted masonry - and its
+platform is a different object from its ground.
 
-| World | Grade | What is still wrong |
-| --- | --- | --- |
-| Emberwood | 6.5 / 10 | Best of the five and genuinely playable. Grass reads, soil has depth. Grass green is minty against a warm dawn; soil is busier than it should be at depth |
-| Sugarstorm | 6 / 10 | Reads as a boardwalk on a braced frame. Plank band is thin, X-bracing is too low-contrast at 1x, and the platform is the same material as the ground so the two do not separate |
-| Geyserworks | 6 / 10 | Plate, seam and rivets read as industrial. Fill is near-black, so deep ground is a void; the top band is flat enough to read as concrete rather than metal |
-| Prism Hollow | 5.5 / 10 | Basalt with a bright cyan platform lip. Facet blobs still cluster into a faint recurring motif; the handoff from lit band to dark body is abrupt |
-| Aurora Spire | 5.5 / 10 | Turf edge is the best single detail in the set. The stone is washed out and foggy, and its value range is the narrowest of the five |
+**They have not been graded by anyone but the generator's author**, so no number
+is recorded here. Judge them in-game at 1x, not on a magnified contact sheet:
+`bash godot/tools/capture.sh level_07 play`.
 
-**None of these is finished art.** Procedural generation is the right tool for
-proving the geometry contract, giving each world a distinct value structure and
-hue, and unblocking the game - and the wrong tool for finished pixel art. A
-competent tile artist beats every one of these in an afternoon. What they will
-not have to do is guess at the contract, the seams, or the palette.
+Known weak spot: Sugarstorm's fill is a bright braced lattice. It is the loudest
+fill of the five in the loudest world, and whether it recedes enough under a
+wide ground run is the first thing to look at.
+
+They are still generated. A tile artist working by hand has more range than a
+generator does; what they will not have to do is guess at the contract, the
+seams, or the palette.
 
 ## Priority 1 - parallax
 
-**Shipped, as placeholders.** `tools/gen_parallax.mjs` generates three mountain
-ranges per world into `godot/assets/parallax/<world>_{far,mid,near}.png`, and
-`_paint_parallax()` in `godot/scripts/scenes/game.gd` hangs them on a
-`ParallaxBackground`. Before this the sky was two gradient stops and nothing
-else, so every level was a coloured void with platforms floating in it.
+**Shipped, generated.** `tools/gen_parallax.mjs` draws three strips per world
+into `godot/assets/parallax/<world>_{far,mid,near}.png`, and `_paint_parallax()`
+in `godot/scripts/scenes/game.gd` hangs them on a `ParallaxBackground`. Each
+world gets its own place, taken from its "Environment" section in
+[LEVEL_ART_BIBLE.md](./LEVEL_ART_BIBLE.md), rather than one silhouette recoloured
+five times:
 
-| Layer | Size | Scroll | Notes |
+| World | Far | Mid | Near |
 | --- | --- | --- | --- |
-| `far` | `960x560`, tileable on x | 0.10 | highest ridge, most hazed toward the sky |
-| `mid` | `960x560`, tileable on x | 0.25 | |
-| `near` | `960x560`, tileable on x | 0.45 | lowest and heaviest, closest to the level |
+| Emberwood | conifer hills | a dawn tree line | heavy trunks over ferns |
+| Prism Hollow | stalactite ceiling over a cyan lake | faceted crystal clusters | dark stalagmites |
+| Sugarstorm | ferris wheel and coaster skyline | big tops, helter-skelter, the sign | stalls and bunting |
+| Geyserworks | basalt cliffs with pipework | boilers, tanks, stacks, a gantry | the foreground pipe |
+| Aurora Spire | the last world far below | floating islands and ice spires | the cloud sea |
+
+| Layer | Size | Scroll |
+| --- | --- | --- |
+| `far` | `960x576`, tileable on x | 0.10 |
+| `mid` | `960x576`, tileable on x | 0.25 |
+| `near` | `960x576`, tileable on x | 0.45 |
 
 All three share one horizon at 86% down the screen and hang upward from it; the
-ridge height lives inside each texture rather than in the placement, so the art
-does the layering.
+height of the art lives inside each texture rather than in the placement.
 
-Three things the generator gets right that are easy to get wrong by hand, and
-worth keeping in a replacement:
+Four things the generator holds to, each easy to get wrong by hand and worth
+keeping in a replacement:
 
-- **One hue, ramped.** All three bands derive from the world's `mid` palette
-  role and separate by a forced lightness ramp. Picking three palette roles was
-  the first attempt and it fails: the roles are named for the tileset's depth,
-  not for brightness, so Sugarstorm's `mid` is a hot magenta and its `far` is a
-  darker purple - the middle range came out the loudest thing on screen and read
-  as being *in front of* the level.
-- **Aerial perspective.** Each band is washed toward `sky_bottom` by distance
-  (66% / 44% / 22%) and pulled toward black by nearness. That wash is what makes
-  three ranges read as depth rather than as one mass.
-- **Low amplitude toward the viewer.** A spiky near range punches up past the
-  platforms and becomes foreground clutter competing with the crow.
+- **Aerial perspective, pinned.** Far is washed toward `sky_bottom` and sits
+  closest to it in value; near is the darkest and heaviest. Each layer's
+  luminance is pinned to a number and checked on every run, so no world comes
+  out as one mass, or with a middle layer louder than the play layer in front of
+  it - which is what happened when three palette roles were simply picked by
+  name.
+- **Low amplitude toward the viewer.** The near mass stays under the platform
+  line; only a few thin verticals rise past it. A busy near layer becomes
+  foreground clutter competing with the crow.
+- **No outlines and no lit top edges.** A bright flat top is exactly what a
+  platform looks like (BRAND_SYSTEM section 5.3).
+- **Only the world's own tokens.** Every colour is a mix between entries in
+  `godot/data/themes/theme_<world>.json`.
 
 Authored at quarter scale and upscaled nearest-neighbour, so every edge lands on
-a 4px block and matches the 32px world tiles. Tileable by construction: the
-ridge uses whole numbers of cycles across the strip, so `motion_mirroring`
-repeats it seamlessly. Seeded deterministically - a regenerated range is
-byte-identical, so re-running the tool never shows up as a meaningless diff.
+a 4px block. Tileable by construction: every primitive wraps its x coordinate,
+so `motion_mirroring` repeats a strip seamlessly. Seeded deterministically - a
+regenerated strip is byte-identical, so re-running the tool never shows up as a
+meaningless diff.
 
-Replacing a world's range is dropping three PNGs at the same paths. A world with
+Replacing a world's set is dropping three PNGs at the same paths. A world with
 no strips keeps the plain gradient, so nothing breaks if a set is deleted.
 
 ## Priority 2 - the four new enemies

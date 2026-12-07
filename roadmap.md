@@ -141,16 +141,17 @@ emulation, absent without.
 *Done when:* the touch half above has a repeatable assertion. The mouse half is
 closed.
 
-### The five tilesets are generated placeholders
-Each world has its own tileset and no two levels share a ground, but the five
-sheets come out of `tools/gen_tilesets.mjs` and none of them is finished art.
-`brand/ASSET_MANIFEST.md` carries the per-world grades (5.5 to 6.5 out of 10),
-what is wrong with each, the geometry contract and the replacement steps.
+### The five tilesets are generated, and nobody independent has graded them
+Each world has its own material and its own ground, but all five sheets come out
+of `tools/gen_tilesets.mjs`. `brand/ASSET_MANIFEST.md` carries what each one was
+redrawn against, the geometry contract, the replacement steps, and the one known
+weak spot (Sugarstorm's loud fill).
 
-Redrawing them by hand is the highest-value art work available.
-
-*Done when:* every entry in `godot/data/tilesets/tileset_manifest.json` reads
-`"source": "authored"`, and `tools/gen_tilesets.mjs` can be deleted.
+*Done when:* someone other than the generator's author has looked at all five
+in-game and either accepted them as the shipped look or named what a hand-drawn
+replacement has to beat - and, if replaced, every entry in
+`godot/data/tilesets/tileset_manifest.json` reads `"source": "authored"` and
+`tools/gen_tilesets.mjs` can be deleted.
 
 ### The crow has no air poses, and no longer needs an apex-gravity decision
 An earlier version of this entry said the port had "constant gravity and no input
