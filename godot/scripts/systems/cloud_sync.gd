@@ -442,7 +442,9 @@ func flush_now() -> void:
 	# is the same contract the attempt queue has.
 	await _flush_pings()
 
-	if String(body.get("outcome", "")) == "rejected":
+	# That was another wait, and the tablet can change hands during it as well:
+	# the save in this answer is still `user`'s, so it is asked again.
+	if String(body.get("outcome", "")) == "rejected" and _is_serving(user):
 		# Another device has seen more of this child's answers. Adopt its save;
 		# our attempts are already recorded server-side either way.
 		var state: Variant = body.get("state", {})

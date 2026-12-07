@@ -208,6 +208,26 @@ func test_an_upload_still_adopts_for_the_child_who_sent_it() -> void:
 	assert_eq(int(SaveManager.get_data().get("coins", 0)), 41, "the authoritative save is adopted for the same child")
 	_cloud_cleanup()
 
+func test_a_rejected_upload_is_not_adopted_when_the_switch_comes_during_the_pings() -> void:
+	# The upload is answered "rejected" while A is still playing, so A's pings
+	# are sent next -- and THAT is the request in the air when the tablet changes
+	# hands. The authoritative save waiting to be adopted is still A's.
+	await _two_children()
+	CloudSync._pending_pings = 1
+	CloudSync.mark_dirty()
+	CloudSync._transport = func(_method: int, path: String, _body: Variant) -> Dictionary:
+		if path == "/play/pings":
+			_switch_to(CHILD_B)
+			return {"ok": true, "code": 200, "json": {}}
+		return {"ok": true, "code": 200, "json": {
+			"outcome": "rejected", "appliedAttemptIds": [],
+			"state": {"save": {"coins": 999, "eloStats": {"globalELO": 900, "problemsAttempted": 500}}},
+		}}
+	await CloudSync.flush_now()
+	assert_eq(int(SaveManager.get_data().get("coins", 0)), 0, "B's purse is not replaced by A's cloud save")
+	assert_eq(SaveManager.get_problems_attempted(), 0, "B's save is not replaced by A's cloud save")
+	_cloud_cleanup()
+
 
 # ── copies of the save held elsewhere ───────────────────────────────────────
 #
