@@ -191,6 +191,8 @@ func _load_level(key: String) -> void:
 	transitioning = false
 	respawning = false
 	_in_beat = false
+	_has_safe_ground = false
+	_ground_time = 0.0
 	# Resolved BEFORE anything spawns: the door asks this every frame, and a door
 	# that spawned into a not-yet-known requirement would count as unlocked for
 	# the frame it took to find out.
@@ -354,6 +356,7 @@ func _setup_camera() -> void:
 	_camera.make_current()
 
 func _physics_process(delta: float) -> void:
+	_track_safe_ground(delta)
 	_check_pit_death()
 	_update_camera_lead(delta)
 	_update_shake(delta)
@@ -672,6 +675,58 @@ func player_die() -> void:
 	beat.finished.connect(_swap_level.bind(LevelManager.get_current_level_key()))
 	add_child(beat)
 
+# --- Where a lost heart puts the crow back -------------------------
+## The flag's other answer. "spawn" needs no constant: it is whatever this is not.
+const RETURN_TO_SAFE_GROUND := "last_safe_ground"
+
+## The last place the crow stood, and whether there is one yet this level.
+var _last_safe_ground := Vector2.ZERO
+var _has_safe_ground := false
+## How long the crow has been on the floor without a break, in seconds.
+var _ground_time := 0.0
+
+## Remember where the crow last STOOD.
+##
+## Stood, not touched: the spot only counts once the crow has been on the floor
+## for respawn/safe_ground_min_ms, so a platform clipped mid-jump is never where
+## it comes back to. Nothing is recorded while the crow is held, mid-beat or
+## blinking -- the blink is the moment it has just been put somewhere, and where
+## it was put is not evidence that it is a good place to stand.
+##
+## Recorded always, used only when death/stumble_returns_to asks for it, so
+## flipping the flag mid-level has somewhere to send the crow straight away.
+func _track_safe_ground(delta: float) -> void:
+	if _player == null or respawning or transitioning or not _player.is_physics_processing():
+		_ground_time = 0.0
+		return
+	if not _crow_is_standing():
+		_ground_time = 0.0
+		return
+	_ground_time += delta
+	if _ground_time * 1000.0 >= float(Config.fx("respawn/safe_ground_min_ms", 250.0)):
+		_last_safe_ground = _player.global_position
+		_has_safe_ground = true
+
+## On the floor, here, now.
+##
+## is_on_floor() alone is last tick's answer: it is what the crow's own move
+## found, and this runs before that move. Anything that puts the crow somewhere
+## else between ticks leaves the flag saying "floor" about a place that may be
+## mid-air or under the map, and that place would be recorded. So the floor is
+## also asked for where the crow actually is.
+func _crow_is_standing() -> bool:
+	if not _player.is_on_floor():
+		return false
+	var reach := _player.floor_snap_length + _player.safe_margin
+	return _player.test_move(_player.global_transform, Vector2.DOWN * reach)
+
+## Where a stumble returns the crow: the level's spawn, unless the open decision
+## death/stumble_returns_to says the last safe ground and there is some.
+func _return_point() -> Vector2:
+	if _has_safe_ground and String(Config.flag("death/stumble_returns_to", "")) == RETURN_TO_SAFE_GROUND:
+		return _last_safe_ground
+	return spawn_point
+
 func respawn_player() -> void:
 	respawning = true
 	_reset_player_to_spawn()
@@ -683,7 +738,7 @@ func _reset_player_to_spawn() -> void:
 	_player.velocity = Vector2.ZERO
 	_player.get_motion_state()["vx"] = 0.0
 	_player.get_motion_state()["vy"] = 0.0
-	_player.global_position = spawn_point
+	_player.global_position = _return_point()
 	# Put back standing still, so not led anywhere: whatever lead the crow had
 	# where it fell belongs to that place.
 	_camera_lead = 0.0

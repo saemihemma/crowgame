@@ -43,6 +43,10 @@
     }
   },
   "pit_margin": 64,
+  "_respawn_comment": "safe_ground_min_ms: how long the crow has to have stood on the floor before that spot counts as somewhere it can be put back (feature flag death/stumble_returns_to = last_safe_ground). Long enough that a platform clipped mid-jump is not a place; short enough that a ledge walked across is.",
+  "respawn": {
+    "safe_ground_min_ms": 250
+  },
   "invuln_blinks": 5,
   "invuln_blink_step": 0.1,
   "burst": {

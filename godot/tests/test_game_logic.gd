@@ -800,3 +800,98 @@ func test_walking_for_real_moves_the_lead() -> void:
 	assert_eq(g._camera.process_callback, Camera2D.CAMERA2D_PROCESS_PHYSICS, "on the same tick as the crow")
 	g.free()
 	_set_reduced_motion(was)
+
+# ─── Where a stumble puts the crow back ───────────────────
+# An open decision (feature_flags death/stumble_returns_to). "spawn" is what
+# ships and what test_hurt_decrements_and_respawns pins; "last_safe_ground" is
+# the other answer, built so the two can be compared on a device.
+
+const RETURN_FLAG := "death/stumble_returns_to"
+
+func _physics_frames(n: int) -> void:
+	for i in n:
+		await Engine.get_main_loop().physics_frame
+
+## Walk right a little way from the spawn and stand there long enough for the
+## ground to count as safe.
+func _walk_off_and_stand(g: Node2D) -> void:
+	await _physics_frames(20)
+	Input.action_press("move_right")
+	await _physics_frames(40)
+	Input.action_release("move_right")
+	await _physics_frames(40)
+
+func test_the_flag_ships_as_spawn() -> void:
+	assert_eq(String(Config.flag_default(RETURN_FLAG, "")), "spawn",
+		"nothing changes for a player until the owner has compared both")
+
+func test_a_stumble_returns_to_the_spawn_by_default_wherever_the_crow_stood() -> void:
+	Config.clear_flag_override(RETURN_FLAG)
+	var g := _make_game()
+	await _walk_off_and_stand(g)
+	assert_true(g.get_player().global_position.distance_to(g.spawn_point) > 20.0, "the crow walked away")
+	g.hurt_player()
+	_death_beat_of(g).finished.emit()
+	assert_true(g.get_player().global_position.distance_to(g.spawn_point) < 1.0, "and is put back at the spawn")
+	g.free()
+
+func test_a_stumble_can_return_to_the_last_safe_ground() -> void:
+	Config.set_flag_override(RETURN_FLAG, "last_safe_ground")
+	var g := _make_game()
+	await _walk_off_and_stand(g)
+	var crow: CharacterBody2D = g.get_player()
+	var stood := crow.global_position
+	assert_true(crow.is_on_floor(), "standing on the ground")
+	assert_true(stood.distance_to(g.spawn_point) > 20.0, "somewhere that is not the spawn")
+	# Up into the air: nothing recorded there may become the return point.
+	crow.global_position = stood + Vector2(0, -160)
+	crow.reset_physics_interpolation()
+	await _physics_frames(3)
+	assert_true(not crow.is_on_floor(), "airborne")
+	g.hurt_player()
+	_death_beat_of(g).finished.emit()
+	assert_true(crow.global_position.distance_to(stood) < 2.0,
+		"put back where it last stood (%s), not where it was hit and not at the spawn" % stood)
+	assert_eq(g.lives, 2, "the heart is still spent")
+	assert_true(g.respawning, "and the blink still covers the return")
+	g.free()
+	Config.clear_flag_override(RETURN_FLAG)
+
+func test_a_fall_into_a_pit_can_return_to_the_ledge_it_fell_from() -> void:
+	Config.set_flag_override(RETURN_FLAG, "last_safe_ground")
+	var g := _make_game()
+	await _walk_off_and_stand(g)
+	var crow: CharacterBody2D = g.get_player()
+	var ledge := crow.global_position
+	crow.global_position = Vector2(ledge.x, 100000.0)
+	await _physics_frames(2)
+	assert_eq(g.lives, 2, "the fall cost a heart")
+	_death_beat_of(g).finished.emit()
+	assert_true(crow.global_position.distance_to(ledge) < 2.0, "and the crow is back on the ledge")
+	await _physics_frames(30)
+	assert_true(crow.is_on_floor(), "standing, not falling again")
+	assert_eq(g.lives, 2, "with no second heart lost to the same fall")
+	g.free()
+	Config.clear_flag_override(RETURN_FLAG)
+
+## A stand shorter than respawn/safe_ground_min_ms is a touch, not a place: the
+## crow bouncing across a row of platforms must not be returned to one it only
+## clipped.
+func test_ground_only_counts_once_the_crow_has_stood_on_it() -> void:
+	Config.set_flag_override(RETURN_FLAG, "last_safe_ground")
+	var g := _make_game()
+	assert_true(not g._has_safe_ground, "nothing recorded on the first frame")
+	g.hurt_player()
+	_death_beat_of(g).finished.emit()
+	assert_true(g.get_player().global_position.distance_to(g.spawn_point) < 1.0,
+		"with no safe ground yet, the spawn is still the answer")
+	g.free()
+	Config.clear_flag_override(RETURN_FLAG)
+
+func test_a_new_level_forgets_the_last_levels_ground() -> void:
+	var g := _make_game()
+	await _walk_off_and_stand(g)
+	assert_true(g._has_safe_ground, "ground recorded")
+	g._load_level("level_02")
+	assert_true(not g._has_safe_ground, "and dropped with the level it was in")
+	g.free()

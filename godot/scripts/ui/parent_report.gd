@@ -774,6 +774,7 @@ const FLAG_ROWS: Array = [
 	"levels/wide_gap_pass",
 	"levels/practice_arena_in_grid",
 	"death/hold_ms",
+	"death/stumble_returns_to",
 ]
 
 ## The values a non-boolean flag cycles through, in order. A flag absent from
@@ -782,8 +783,13 @@ const FLAG_ROWS: Array = [
 ## Data rather than a parse of the current value: `hold_ms` is a duration, and
 ## inferring "what could this become next" from "what is it now" would mean a
 ## typo in the JSON silently reduces the list to whatever it happens to be.
+## The two answers to death/stumble_returns_to, as the JSON spells them. Flag
+## values, not words a child reads: the panel prints a flag's value as written.
+const RETURN_TO_SPAWN := "spawn"  # hardcode-ok
+const RETURN_TO_SAFE_GROUND := "last_safe_ground"  # hardcode-ok
 const FLAG_CHOICES: Dictionary = {
 	"death/hold_ms": [0, 800, 1200, 1800, 2500],
+	"death/stumble_returns_to": [RETURN_TO_SPAWN, RETURN_TO_SAFE_GROUND],
 }
 
 func _render_settings() -> void:
