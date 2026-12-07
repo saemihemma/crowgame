@@ -317,6 +317,46 @@
       "loop": false,
       "anim": "idle",
       "why": "One 32x32 rung-and-rails tile, stacked vertically to make a ladder of any height. SWAP THIS FILE to redraw every ladder in the game: nothing else names it, the scene reads the key from this registry, and the only contract is 32x32 RGBA with hard edges."
+    },
+    "ui_emberwood_board_frame": {
+      "class": "board_frame",
+      "path": "assets/sprites/ui/board/board-emberwood-9slice.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": false,
+      "anim": "idle"
+    },
+    "ui_prism_hollow_board_frame": {
+      "class": "board_frame",
+      "path": "assets/sprites/ui/board/board-prism_hollow-9slice.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": false,
+      "anim": "idle"
+    },
+    "ui_sugarstorm_board_frame": {
+      "class": "board_frame",
+      "path": "assets/sprites/ui/board/board-sugarstorm-9slice.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": false,
+      "anim": "idle"
+    },
+    "ui_geyserworks_board_frame": {
+      "class": "board_frame",
+      "path": "assets/sprites/ui/board/board-geyserworks-9slice.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": false,
+      "anim": "idle"
+    },
+    "ui_aurora_spire_board_frame": {
+      "class": "board_frame",
+      "path": "assets/sprites/ui/board/board-aurora_spire-9slice.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": false,
+      "anim": "idle"
     }
   }
 }

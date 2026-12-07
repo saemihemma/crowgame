@@ -479,9 +479,14 @@ func _refresh_text() -> void:
 		var last := _index + 1 >= card_count()
 		_next.text = TextManager.t("tutorial.start" if last else "tutorial.next")
 
-## Same face as the maths board, from the same theme roles: the lesson and the
-## question it leads into should read as one surface, not two screens.
+## Same face as the maths board - the same frame art, and failing that the same
+## theme roles: the lesson and the question it leads into should read as one
+## surface, not two screens.
 func _board_face() -> StyleBox:
+	var nine := BoardFace.textured(int(_layout("padding", 26)))
+	if nine != null:
+		return nine
+
 	var box := StyleBoxFlat.new()
 	box.bg_color = ThemeManager.get_color_value(String(Config.tutorial("roles/board_bg", "boardBg")))
 	box.set_border_width_all(int(_layout("border_width", 4)))

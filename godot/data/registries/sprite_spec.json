@@ -119,6 +119,18 @@
     "A head crop, not a shrunk full body, when derived from a world sprite."
    ]
   },
+  "board_frame": {
+   "frameWidth": 96,
+   "frameHeight": 96,
+   "anchor": "center",
+   "description": "The maths board's frame, one per world: a nine-slice source with a 24px inset, drawn by tools/gen_boards.mjs in that world's material. Corners are drawn 1:1, the 48px edges tile along the frame, and the 48x48 centre is the board's face.",
+   "art_notes": [
+    "The centre 48x48 is flat `boardBg` and nothing else - the question and the answers sit on it, and their contrast is tuned against that token.",
+    "Edges wrap at 48px and are cut wherever the far corner starts, so each corner ends in an ink joint against the run.",
+    "The frame is 16px deep. The board pads its content 26-28px; art deeper than the inset would sit under a word.",
+    "Calm enough to ignore: nothing here may pull a child's eye off the question."
+   ]
+  },
   "parallax": {
    "frameWidth": 960,
    "frameHeight": 576,

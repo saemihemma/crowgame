@@ -9,6 +9,7 @@
     "api:migrate": "npm --prefix server run migrate",
     "api:test": "npm --prefix server test",
     "api:verify-restore": "npm --prefix server run verify:restore",
+    "art:boards": "node tools/gen_boards.mjs",
     "audio:audit": "node tools/run_python.mjs tools/audit_audio.py",
     "audio:gen": "node tools/gen_audio_elevenlabs.mjs",
     "audio:sfx": "node tools/run_python.mjs tools/gen_sfx.py",

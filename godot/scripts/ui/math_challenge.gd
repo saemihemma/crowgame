@@ -524,38 +524,12 @@ func _game() -> Node:
 		n = n.get_parent()
 	return null
 
-## The board's surface. Themed roles rather than fixed colours, so each world
-## brings its own slate - and swappable for a nine-slice texture the day one is
-## drawn, without touching this file (brand/ASSET_MANIFEST.md P1).
-##
-## Three sources, most specific first:
-##
-##   1. the active world's own `mathBoard.frameSprite` (theme_*.json)
-##   2. the registry's shared `board_panel` slot
-##   3. the drawn StyleBoxFlat below
-##
-## The theme slot is first because it is the only one that can make Emberwood
-## and Geyserworks different MATERIALS rather than the same rounded rectangle in
-## two browns, which is what brand/BRAND_SYSTEM.md §8.3 asks for. Every theme
-## file has declared `mathBoard.frameSprite` since the palettes were written and
-## nothing read it: this used to check one global key, so the day the five PNGs
-## landed all five worlds would still have shared one board and the slots would
-## have looked wired while doing nothing.
+## The board's surface: the active world's frame when it has one (BoardFace owns
+## where that comes from), and otherwise a panel drawn from the themed roles, so
+## a world with no art still brings its own slate.
 func _board_face() -> StyleBox:
-	var texture_path := String(Config.ui("math_challenge/board_texture", ""))
-	var panel: Texture2D = null
-	var themed := String((ThemeManager.get_theme().get("mathBoard", {}) as Dictionary).get("frameSprite", ""))
-	if texture_path != "" and ResourceLoader.exists(texture_path):
-		panel = load(texture_path)
-	elif themed != "" and SpriteSheet.has_art(themed):
-		panel = SpriteSheet.texture(themed)
-	elif SpriteSheet.has_art("board_panel"):
-		panel = SpriteSheet.texture("board_panel")
-	if panel != null:
-		var nine := StyleBoxTexture.new()
-		nine.texture = panel
-		nine.set_texture_margin_all(int(Config.ui("math_challenge/board_texture_inset", 24)))
-		nine.set_content_margin_all(BOARD_PAD)
+	var nine := BoardFace.textured(BOARD_PAD)
+	if nine != null:
 		return nine
 
 	var box := StyleBoxFlat.new()

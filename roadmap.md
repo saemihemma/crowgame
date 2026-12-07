@@ -225,23 +225,6 @@ Blocked on two answers from the owner, and neither can be guessed:
 *Done when:* a real signup receives a welcome mail from a domain that passes
 DMARC, and the answer to (2) is either "no digest" or a shipped digest.
 
-### Five board materials are wired and undrawn
-`math_challenge.gd::_board_face()` now reads the active world's
-`mathBoard.frameSprite` before the shared `board_panel` slot, and falls back to
-the drawn `StyleBoxFlat` when neither has art -- so dropping a PNG into the
-registry under the name a theme already declares changes that world's board and
-nothing else. It is a nine-slice (`StyleBoxTexture` with texture margins), which
-is what the growing board needs: it measures its question and can reach ~380
-tall, and a fixed-size PNG would smear its corners.
-
-`brand/BRAND_SYSTEM.md` §8.3 owns the intent -- bark, crystal, candy, iron,
-sky-stone, with the geometry, button grid and timings identical in all five.
-`brand/ASSET_MANIFEST.md` P4 lists the five files. This is now purely an art
-dependency; there is no code left to write.
-
-*Done when:* the five frames exist and each world's board is visibly made of that
-world's material.
-
 ### The HUD's uncovered states are covered, and found two bugs
 `godot/tools/capture.sh` now has `hud-hurt`, `hud-streak` and `hud-ability`
 variants, driven through the game's own entry points (`Game.hurt_player`,

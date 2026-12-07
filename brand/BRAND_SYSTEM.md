@@ -532,18 +532,20 @@ event.
    layout, same button grid, same timings in all five. **Skin changes, geometry
    never does.**
 
-   Today the board is themed by *colour only*: `frameSprite`, `bgSprite` and
-   `optionSprite` are declared in every theme file and none has a texture, so
-   `MathBoard` draws a rounded rect from the palette. Emberwood and Geyserworks
-   are the same shape in different browns, and that is the largest remaining
-   gap between this document and the running game.
+   The frame is drawn: a lashed log frame in Emberwood, cut crystal in Prism
+   Hollow, a candy cane in Sugarstorm, riveted plate in Geyserworks, dressed
+   sky-stone in Aurora Spire, each from the same theme tokens as that world's
+   ground. The lesson card that leads into a question wears the same frame.
+   The face inside it is still flat `boardBg`, so the question reads exactly as
+   it did. `bgSprite` and `optionSprite` are declared in every theme file and
+   have no texture: the face and the answer buttons are drawn from the palette,
+   and that is deliberate (`brand/ASSET_MANIFEST.md`, "Still code-drawn").
 
-   **The frame must be a nine-slice.** The board measures its question, options
+   **The frame is a nine-slice.** The board measures its question, options
    and hint and grows to fit — a two-line prompt takes it to roughly 380 tall —
-   so a fixed-size PNG will stretch and smear its corners. The asset is a
-   nine-slice source plus border insets carried in the theme file.
-   `brand/ASSET_MANIFEST.md` P4 has the sizes; `roadmap.md` has the code change
-   `MathBoard.drawBoardBackground()` needs to accept one.
+   so a fixed-size PNG would stretch and smear its corners. Corners are drawn
+   1:1 and the edges tile. `brand/ASSET_MANIFEST.md` P4 has the sizes and the
+   three rules a replacement must keep.
 4. **Entry: 260ms `Back.easeOut` from scale 0.85** (not from 0 — a full
    zero-scale pop is disorienting at this size), with the world's dust settling
    around it.
@@ -973,9 +975,8 @@ is a tablet.
 
 This file is brand **law** and the **method** above. It is not a backlog.
 
-Open brand work — the art passes, the maths-board material, the HUD states with
-no visual evidence, accessibility and frame budget — lives in `../roadmap.md`,
-which is the single list of open work for the whole repo. The production list of
+Open brand work — the art passes, the HUD states with no visual evidence,
+accessibility and frame budget — lives in `../roadmap.md`, which is the single list of open work for the whole repo. The production list of
 individual art files, with sizes and destinations, is
 [ASSET_MANIFEST.md](./ASSET_MANIFEST.md).
 
