@@ -120,6 +120,32 @@ func test_a_damaged_temp_file_is_ignored() -> void:
 	assert_eq(store.get_item("k"), "good", "a readable store wins over a half-written temp file")
 	assert_eq(_corrupt_copies().size(), 0, "and nothing is reported damaged")
 
+## What a full device does to a write: the file is made, and takes half of it.
+## Nothing reports it -- the engine prints an error and carries on.
+func _half_of_it(path: String, bytes: PackedByteArray) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	@warning_ignore("integer_division")
+	f.store_buffer(bytes.slice(0, bytes.size() / 2))
+	f.close()
+
+func test_a_write_that_comes_out_short_does_not_replace_the_store() -> void:
+	var store := _open()
+	store.set_item("crow_save_Saemi", "{\"coins\":7}")
+	store.flush_now()
+	var before := _read(STORE)
+	store._put = _half_of_it
+	store.set_item("crow_save_Saemi", "{\"coins\":8}")
+	store.flush_now()
+	assert_eq(_read(STORE), before, "the last complete store is still on disk, byte for byte")
+	assert_true(not FileAccess.file_exists(STORE + ".tmp"), "the short temp file is not left behind")
+	assert_true(store._dirty, "the write is still owed")
+	# Room again: what was being held in memory is written by the next flush.
+	store._put = Callable()
+	store.flush_now()
+	assert_true(not store._dirty, "and paid once it fits")
+	assert_eq(_open().get_item("crow_save_Saemi"), "{\"coins\":8}", "the next launch reads it")
+	assert_eq(_corrupt_copies().size(), 0, "nothing was ever damaged")
+
 func test_no_store_at_all_is_a_new_device_not_an_error() -> void:
 	var store := _open()
 	assert_eq(store.get_item("anything"), null, "empty")

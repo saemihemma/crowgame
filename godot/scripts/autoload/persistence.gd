@@ -17,6 +17,10 @@ const CORRUPT_TAG := "corrupt"
 ## Which file this is. Always STORE_PATH in the game; a test points its own
 ## instance somewhere else.
 var _path := STORE_PATH
+## Test seam: stands in for the disk when set. Called with (path, bytes) in
+## place of the real write, so a test can cut one short the way a full device
+## does. Unset in the game.
+var _put := Callable()
 var _store: Dictionary = {}
 var _dirty := false
 var _since_write := 0.0
@@ -146,12 +150,22 @@ func _set_aside(path: String) -> String:
 func _flush() -> bool:
 	var text := JSON.stringify(_store)
 	var temp := _path + TEMP_SUFFIX
-	if _write_whole(temp, text) and DirAccess.rename_absolute(temp, _path) == OK:
+	var temp_is_whole := _write_whole(temp, text)
+	if temp_is_whole and DirAccess.rename_absolute(temp, _path) == OK:
 		return true
-	# The temp file could not be written or could not be renamed. Writing in
-	# place is what this always did, so it is the fallback rather than nothing.
-	# A whole temp file is left where it is until the in-place write is done:
-	# if THAT is the one cut short, _load recovers from the temp file.
+	if not temp_is_whole and FileAccess.file_exists(temp):
+		# The temp file was started and came out short: there is no room. The
+		# store on disk is still the last complete document, and writing in place
+		# would truncate it to make the same attempt in the same space. So
+		# nothing is replaced, and the caller stays dirty and tries again.
+		DirAccess.remove_absolute(temp)
+		push_warning("[Persistence] %s came out short; %s was left as it was" % [temp, _path])
+		return false
+	# The temp file could not be created at all, or could not be renamed.
+	# Writing in place is what this always did, so it is the fallback rather
+	# than nothing. A whole temp file is left where it is until the in-place
+	# write is done: if THAT is the one cut short, _load recovers from the temp
+	# file.
 	push_warning("[Persistence] could not replace %s through %s; writing in place" % [_path, temp])
 	if not _write_whole(_path, text):
 		push_warning("[Persistence] could not write %s" % _path)
@@ -160,11 +174,26 @@ func _flush() -> bool:
 		DirAccess.remove_absolute(temp)
 	return true
 
+## True only when `path` now holds all of `text`.
+##
+## Measured, not taken on trust: a write that runs out of room is not reported
+## to the script. store_string and store_buffer return nothing, get_error()
+## stays OK, and the engine prints an error and carries on -- so a document cut
+## short by a full device used to be called written, and was then renamed over
+## the last good store.
 func _write_whole(path: String, text: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
+	var bytes := text.to_utf8_buffer()
+	if _put.is_valid():
+		_put.call(path, bytes)
+	else:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f == null:
+			return false
+		f.store_buffer(bytes)
+		f.close()
+	var written := FileAccess.open(path, FileAccess.READ)
+	if written == null:
 		return false
-	f.store_string(text)
-	var ok := f.get_error() == OK
-	f.close()
-	return ok
+	var whole := written.get_length() == bytes.size()
+	written.close()
+	return whole
