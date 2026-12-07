@@ -167,6 +167,10 @@ func _load_level(key: String) -> void:
 
 	_world = Node2D.new()
 	_world.name = "World"
+	# The one subtree that is drawn between physics ticks: everything in it that
+	# moves (crow, patrols, shots, the camera on the crow) moves in
+	# _physics_process. The root opts everything else out (scene_router.gd).
+	_world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	add_child(_world)
 	_parsed = LevelLoader.build(_world, level)
 	_paint_underfill()
@@ -197,6 +201,9 @@ func _load_level(key: String) -> void:
 	# opened during): the new crow and the new patrols are held like the old.
 	_refresh_holds()
 	_setup_camera()
+	# Everything in the level was just PLACED, not moved there. Without this the
+	# first tick of a level draws each node on its way in from the origin.
+	_world.reset_physics_interpolation()
 	# ONE TRACK PER WORLD, from the theme, with the level able to override it.
 	#
 	# The registry used to name a track per level, and the mapping was already
@@ -322,6 +329,16 @@ func _setup_camera() -> void:
 	_camera.limit_top = 0
 	_camera.limit_right = int(_parsed["width"]) * int(_parsed["tile_w"])
 	_camera.limit_bottom = int(_parsed["height"]) * int(_parsed["tile_h"])
+	# ON THE PHYSICS TICK, like the crow it follows.
+	#
+	# The crow moves in _physics_process. A camera that smooths per rendered
+	# frame chases a target that only moves 60 times a second, so on a 90, 120
+	# or 144 Hz screen (and on any 60 Hz frame that got zero or two ticks) the
+	# world glided while the crow stepped: about 1.3 px of back-and-forth on the
+	# crow every frame, which is the shimmer. Ticking the camera with the crow
+	# keeps the two in step, and physics interpolation (project.godot) then
+	# draws both between ticks. An engine mode, not a tuning number.
+	_camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	_player.add_child(_camera)
 	_camera.make_current()
 
@@ -357,6 +374,7 @@ func _settle_camera_for_overlay() -> void:
 		return
 	_camera.offset = Vector2.ZERO
 	_camera.reset_smoothing()
+	_camera.reset_physics_interpolation()
 
 ## Hide the on-screen controls while an overlay owns the screen. Visibility is
 ## the whole fix: a hidden TouchScreenButton does not take input.
@@ -592,6 +610,10 @@ func _reset_player_to_spawn() -> void:
 	_player.get_motion_state()["vx"] = 0.0
 	_player.get_motion_state()["vy"] = 0.0
 	_player.global_position = spawn_point
+	# A teleport, so it must not be drawn as movement: with physics interpolation
+	# on, the frames up to the next tick would otherwise show the crow streaking
+	# across the level from where it fell to where it stands.
+	_player.reset_physics_interpolation()
 
 func _blink_invuln() -> void:
 	if _player == null:

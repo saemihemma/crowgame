@@ -48,6 +48,19 @@ func test_nearest_texture_filter() -> void:
 func test_gravity_is_800() -> void:
 	assert_almost_eq(float(ProjectSettings.get_setting("physics/2d/default_gravity")), 800.0, 0.001, "gravity")
 
+## Drawn between ticks, so a 90/120/144 Hz screen sees the crow glide rather than
+## step. Pinned because the setting has a partner in code: with it off, nothing
+## in game.gd's reset_physics_interpolation() calls means anything, and with it
+## on but the root not opted out (scene_router.gd), every menu's layout is drawn
+## sliding in from the corner for a tick.
+func test_physics_interpolation_is_on_and_scoped_to_the_world() -> void:
+	assert_true(bool(ProjectSettings.get_setting("physics/common/physics_interpolation")),
+		"physics interpolation is on for the project")
+	assert_eq(int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second")), 60,
+		"at the 60 ticks a second the motion fixtures assume")
+	assert_eq(Engine.get_main_loop().root.physics_interpolation_mode, Node.PHYSICS_INTERPOLATION_MODE_OFF,
+		"and the root opts out, so only what asks is interpolated")
+
 func test_input_actions_exist() -> void:
 	for action in ["move_left", "move_right", "jump", "shoot", "pause"]:
 		assert_true(InputMap.has_action(action), "input action %s" % action)

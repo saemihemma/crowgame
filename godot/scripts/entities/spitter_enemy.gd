@@ -28,6 +28,8 @@ func setup_from_spawn(s: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("enemy")
+	# The body walks on the physics tick; the sprite's pop is a per-frame tween.
+	_sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var tex := SpriteSheet.texture(SPRITE_KEY)
 	if tex != null and _sprite is Sprite2D:
 		_sprite.texture = tex

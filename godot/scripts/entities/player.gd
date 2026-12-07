@@ -55,6 +55,9 @@ var _step_travel := 0.0
 func _ready() -> void:
 	add_to_group("player")
 	add_child(CrowScarf.new())  # his scarlet scarf (BRAND 2.3); draws only, touches nothing
+	# The body is drawn between ticks; the sprite's own squash is a per-frame
+	# tween on top of that and is drawn as set.
+	_sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_size_body()
 	_tuning = DataManager.get_dict("PLAYER_TUNING")
 	if _tuning.is_empty():

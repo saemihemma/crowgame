@@ -9,6 +9,8 @@ static func burst(parent: Node, pos: Vector2, color: Color = Color.WHITE, amount
 	if parent == null or not parent.is_inside_tree():
 		return
 	var p := GPUParticles2D.new()
+	# Effects are animated per rendered frame, wherever they are parented.
+	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	p.position = pos
 	p.amount = amount
 	p.one_shot = true
@@ -36,6 +38,7 @@ static func number_fly_up(parent: Node, pos: Vector2, text: String, color: Color
 	if parent == null or not parent.is_inside_tree():
 		return
 	var l := Label.new()
+	l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	l.text = text
 	l.position = pos
 	l.add_theme_font_size_override("font_size", 28)

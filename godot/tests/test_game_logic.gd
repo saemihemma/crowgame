@@ -290,6 +290,28 @@ func test_two_level_swaps_leave_one_backdrop() -> void:
 	LevelManager.set_current_level(was_level)
 	ThemeManager.set_theme(was_theme)
 
+## The camera ticks with the crow, and the level's world is what gets drawn
+## between ticks.
+##
+## The crow moves in _physics_process. A camera left on the idle callback smooths
+## per rendered frame against a target that only moves per tick, which measured
+## as +/-1.5 px of the crow against the screen on every frame at 120 Hz. The
+## world opting in is the other half of project.godot's physics_interpolation:
+## the root opts out, so a World that forgot to opt in would silently be back to
+## stepping at 60.
+func test_the_camera_and_the_world_move_on_the_physics_tick() -> void:
+	var g := _make_game()
+	var camera: Camera2D = g._camera
+	assert_eq(camera.process_callback, Camera2D.CAMERA2D_PROCESS_PHYSICS,
+		"the camera follows on the tick the crow moves on")
+	assert_eq(g._world.physics_interpolation_mode, Node.PHYSICS_INTERPOLATION_MODE_ON,
+		"the level's world is drawn between ticks")
+	assert_true(g.get_player().is_physics_interpolated(),
+		"so the crow is")
+	assert_true(not g.get_node("Backdrop").is_physics_interpolated(),
+		"and the backdrop, which the camera scrolls per frame, is not")
+	g.free()
+
 # ─── While a board or a lesson is up, the world waits ───────────────
 # A question is not a place a child can be hurt. The board used to freeze only
 # the crow: patrols went on walking, their hitboxes went on calling hurt_player,

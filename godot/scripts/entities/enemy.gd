@@ -25,6 +25,8 @@ func setup_from_spawn(s: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("enemy")
+	# The body walks on the physics tick; the sprite's pop is a per-frame tween.
+	_sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	definition = _lookup(enemy_id)
 	speed = float(definition.get("speed", 40))
 	coin_reward = int(definition.get("coinReward", 2))
