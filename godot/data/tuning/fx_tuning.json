@@ -17,6 +17,20 @@
       "shade_alpha": 0.55,
       "text_rise_px": 28.0
   },
+  "_backdrop_comment": "What stands behind a level (ui/components/level_backdrop.gd). sky_layer and ranges_layer are CanvasLayer indices below the world's 0; the valley fill sits one under the ranges. strip_height is the parallax strips' height in px (18 tiles), horizon is how far down the screen their base sits as a fraction of viewport height, and scroll is how much of the camera's movement each range follows: the difference between the three is the depth.",
+  "backdrop": {
+    "sky_layer": -100,
+    "ranges_layer": -90,
+    "sky_texture_width": 8,
+    "sky_texture_height": 256,
+    "strip_height": 576.0,
+    "horizon": 0.86,
+    "scroll": {
+      "far": 0.10,
+      "mid": 0.25,
+      "near": 0.45
+    }
+  },
   "pit_margin": 64,
   "invuln_blinks": 5,
   "invuln_blink_step": 0.1,

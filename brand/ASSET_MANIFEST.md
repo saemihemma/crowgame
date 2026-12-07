@@ -196,8 +196,9 @@ seams, or the palette.
 ## Priority 1 - parallax
 
 **Shipped, generated.** `tools/gen_parallax.mjs` draws three strips per world
-into `godot/assets/parallax/<world>_{far,mid,near}.png`, and `_paint_parallax()`
-in `godot/scripts/scenes/game.gd` hangs them on a `ParallaxBackground`. Each
+into `godot/assets/parallax/<world>_{far,mid,near}.png`, and
+`godot/scripts/ui/components/level_backdrop.gd` hangs them on a
+`ParallaxBackground`. Each
 world gets its own place, taken from its "Environment" section in
 [LEVEL_ART_BIBLE.md](./LEVEL_ART_BIBLE.md), rather than one silhouette recoloured
 five times:

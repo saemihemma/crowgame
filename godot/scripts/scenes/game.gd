@@ -72,7 +72,10 @@ var _big_coins_in_level := 0
 var _shake_time := 0.0
 var _shake_strength := 0.0
 var _flash: ColorRect
-var _sky: TextureRect
+## Sky, ranges and valley floor, as one node this scene owns. Freed and rebuilt
+## on every level load, so a door or a death replaces the picture behind the
+## level instead of stacking another one on top of it.
+var _backdrop: LevelBackdrop
 ## Kept so the on-screen controls can be taken away while something else owns
 ## the screen. TouchScreenButton reads input in _input, which runs before the
 ## GUI layer, so an overlay's scrim does NOT stop a thumb from reaching the pads
@@ -160,7 +163,7 @@ func _load_level(key: String) -> void:
 	var level: Dictionary = JSON.parse_string(f.get_as_text())
 	f.close()
 
-	_paint_sky()
+	_rebuild_backdrop()
 
 	_world = Node2D.new()
 	_world.name = "World"
@@ -233,162 +236,16 @@ func _emit_owl_count() -> void:
 			owls += 1
 	EventBus.level_owls.emit(owls)
 
-## Data-driven spawning: player_spawn is special (player + camera); every other
-## object type is looked up in spawn_registry.json -> scene, which self-configures
-## from the Tiled object via setup_from_spawn(spawn). New object type = new scene
-## + one registry entry, no code here.
-## Two-stop sky gradient from the active theme.
+## The picture behind the level, in the theme _apply_level_theme just set.
 ##
-## The sky is the largest region of every frame, so a hardcoded colour makes
-## every world look like world 1 - which is exactly what the first capture of
-## this build showed. brand/BRAND_SYSTEM.md section 5.4 owns the layer stack;
-## this is the `sky` layer, scroll factor 0.
-func _paint_sky() -> void:
-	if _sky != null:
-		_sky.queue_free()
-
-	var top := ThemeManager.get_color_value("sky_top")
-	var bottom := ThemeManager.get_color_value("sky_bottom")
-
-	var gradient := Gradient.new()
-	gradient.set_color(0, top)
-	gradient.set_color(1, bottom)
-
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill_from = Vector2(0, 0)
-	texture.fill_to = Vector2(0, 1)
-	texture.width = 8      # the gradient is vertical, so width can be tiny
-	texture.height = 256
-
-	_sky = TextureRect.new()
-	_sky.name = "Sky"
-	_sky.texture = texture
-	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_sky.stretch_mode = TextureRect.STRETCH_SCALE
-	_sky.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# Its own CanvasLayer below everything, so it neither scrolls with the world
-	# nor needs every other node to declare a z_index.
-	var layer := CanvasLayer.new()
-	layer.name = "SkyLayer"
-	layer.layer = -100
-	layer.add_child(_sky)
-	add_child(layer)
-	_paint_parallax()
-
-
-## Three scenery strips behind the world, in this world's own palette.
-##
-## The sky was a two-stop gradient and nothing else, so every level was a
-## coloured void with platforms floating in it. The `far`, `mid` and `deep`
-## palette roles have existed since the themes were written and nothing had ever
-## read them (brand/ASSET_MANIFEST.md Priority 1).
-##
-## The three scroll at different rates, which is the whole trick: the far strip
-## barely moves, the near one nearly keeps up with the world, and the difference
-## between them is what the eye reads as depth. They sit on the sky's own
-## CanvasLayer so they stay behind everything without any other node having to
-## declare a z_index.
-##
-## Missing art is not an error: a world with no strips simply keeps the gradient
-## it had before, which is what every world looked like until now.
-## Only the scroll rate differs here. Each strip already carries its own height
-## inside the texture - far is drawn high in the image, near is drawn low
-## - so all three share one horizon and the art does the layering.
-const PARALLAX_BANDS := [
-	{"file": "far", "scroll": 0.10},
-	{"file": "mid", "scroll": 0.25},
-	{"file": "near", "scroll": 0.45},
-]
-const PARALLAX_HEIGHT := 576.0
-## Between the sky (-100) and the world (0).
-const PARALLAX_LAYER := -90
-
-func _paint_parallax() -> void:
-	var world := ThemeManager.get_theme_id()
-	# A sibling of the sky, not a child of it: ParallaxBackground *is* a
-	# CanvasLayer, and Godot does not allow one nested inside another - the whole
-	# node simply never drew.
-	var parallax := ParallaxBackground.new()
-	parallax.name = "Parallax"
-	parallax.layer = PARALLAX_LAYER
-	var any := false
-
-	for band in PARALLAX_BANDS:
-		# By key, never by path: tools/gen_parallax.mjs registers every strip it
-		# writes, so a world's ranges exist for the same reason any other sprite
-		# does (ARCHITECTURE.md rule 7).
-		var texture := SpriteSheet.texture("parallax_%s_%s" % [world, band["file"]])
-		if texture == null:
-			continue
-		var strip := ParallaxLayer.new()
-		strip.motion_scale = Vector2(float(band["scroll"]), 0.0)
-		strip.motion_mirroring = Vector2(texture.get_width(), 0.0)
-
-		var art := Sprite2D.new()
-		art.texture = texture
-		art.centered = false
-		# The strip hangs *upward* from the horizon: position is its top-left, so
-		# subtracting its full height puts its base on the horizon line. Placing
-		# the top there instead dropped the whole range below the screen, leaving
-		# one peak visible through a pit.
-		art.position = Vector2(0, _horizon_y() - PARALLAX_HEIGHT)
-		strip.add_child(art)
-		parallax.add_child(strip)
-		any = true
-
-	if not any:
-		parallax.queue_free()
-		return
-	add_child(parallax)
-	_paint_valley(world)
-
-## What a pit opens onto.
-##
-## The ranges hang *above* the horizon, so anywhere the level floor has a gap
-## the sky gradient showed straight through it - a bright blue hole punched in
-## the bottom of a mountain range, which read as a rendering bug rather than as
-## a drop. This fills everything below the horizon with the near range's own
-## base tone, so a pit reads as the valley floor continuing away from the
-## camera.
-##
-## The colour is sampled from the bottom row of the near strip rather than
-## recomputed here: that pixel already went through the generator's haze and
-## lightness ramp, and deriving it twice is how the two drift apart.
-func _paint_valley(world: String) -> void:
-	var near := SpriteSheet.texture("parallax_%s_near" % world)
-	if near == null:
-		return
-	var image: Image = near.get_image()
-	if image == null:
-		return
-	var layer := CanvasLayer.new()
-	layer.name = "Valley"
-	# Behind the ranges, in front of the sky. They do not overlap - the ranges
-	# stop at the horizon and this starts there - but the order has to be
-	# defined or a rounding difference shows a one-pixel seam of sky.
-	layer.layer = PARALLAX_LAYER - 1
-	var fill := ColorRect.new()
-	fill.color = image.get_pixel(0, image.get_height() - 1)
-	fill.anchor_right = 1.0
-	fill.anchor_bottom = 1.0
-	fill.offset_top = _horizon_y()
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(fill)
-	add_child(layer)
-
-## Where the ranges' base sits, down the screen.
-##
-## Screen space, not world space: the layers do not scroll vertically, so the
-## horizon stays put while the crow jumps. Just below the platform line, so the
-## mountains read as behind the level rather than standing in it.
-const PARALLAX_HORIZON := 0.86
-
-func _horizon_y() -> float:
-	return float(get_viewport().get_visible_rect().size.y) * PARALLAX_HORIZON
-
+## Freed at once rather than queued: nothing calls into a backdrop, and a queued
+## one would still be drawing under its replacement for the rest of this frame.
+func _rebuild_backdrop() -> void:
+	if is_instance_valid(_backdrop):
+		_backdrop.free()
+	_backdrop = LevelBackdrop.new()
+	_backdrop.name = "Backdrop"
+	add_child(_backdrop)
 
 ## Soil below the level, so a viewport taller than the level shows ground rather
 ## than sky under the ground.
@@ -422,6 +279,10 @@ func _paint_underfill() -> void:
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world.add_child(fill)
 
+## Data-driven spawning: player_spawn is special (player + camera); every other
+## object type is looked up in spawn_registry.json -> scene, which self-configures
+## from the Tiled object via setup_from_spawn(spawn). New object type = new scene
+## + one registry entry, no code here.
 func _spawn_entities() -> void:
 	var registry := DataManager.get_dict("SPAWN_REGISTRY")
 	for s in _parsed.get("spawns", []):

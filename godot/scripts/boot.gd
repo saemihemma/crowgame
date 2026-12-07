@@ -316,21 +316,11 @@ func _add_ranges(parent: Control) -> bool:
 	return found
 
 
-## The themed two-stop sky, from the same palette roles game.gd::_paint_sky reads,
-## so the title screen and the first level are lit the same way.
+## The themed two-stop sky, from the very texture builder the level backdrop
+## uses, so the title screen and the first level are lit the same way.
 func _add_sky(parent: Control) -> void:
-	var gradient := Gradient.new()
-	gradient.set_color(0, ThemeManager.get_color_value("sky_top"))
-	gradient.set_color(1, ThemeManager.get_color_value("sky_bottom"))
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill_from = Vector2(0, 0)
-	texture.fill_to = Vector2(0, 1)
-	texture.width = 8          # vertical gradient, so width can be tiny
-	texture.height = 256
-
 	var sky := TextureRect.new()
-	sky.texture = texture
+	sky.texture = LevelBackdrop.sky_texture()
 	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sky.stretch_mode = TextureRect.STRETCH_SCALE
 	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

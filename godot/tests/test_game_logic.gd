@@ -264,6 +264,32 @@ func test_swapping_levels_moves_the_current_level_key() -> void:
 	LevelManager.set_current_level(was_level)
 	ThemeManager.set_theme(was_theme)
 
+## One picture behind the level, however many doors and deaths there have been.
+##
+## The sky, the ranges and the valley fill used to be added to the Game scene on
+## every load and never taken away, so each swap left one more full-screen set
+## drawing under the new one: a ParallaxBackground count of 1, 2, 3, 4... for the
+## length of a session, and the last world's ridges standing behind this one's.
+## Counted by class across the whole scene rather than by name, because a leaked
+## layer is exactly the one nobody is holding a reference to.
+func test_two_level_swaps_leave_one_backdrop() -> void:
+	var was_level: String = LevelManager.get_current_level_key()
+	var was_theme: String = ThemeManager.get_theme_id()
+	var g := _make_game()
+	await g._swap_level("level_04")
+	await g._swap_level("level_04")
+	assert_eq(g.find_children("*", "ParallaxBackground", true, false).size(), 1,
+		"one set of ranges behind the level after a door and a death")
+	assert_eq(g.find_children("*", "LevelBackdrop", true, false).size(), 1,
+		"owned by one backdrop node")
+	assert_eq(g.find_children("Sky", "TextureRect", true, false).size(), 1,
+		"with one sky")
+	assert_eq(g.find_children("Valley", "CanvasLayer", true, false).size(), 1,
+		"and one valley floor")
+	g.free()
+	LevelManager.set_current_level(was_level)
+	ThemeManager.set_theme(was_theme)
+
 # ─── While a board or a lesson is up, the world waits ───────────────
 # A question is not a place a child can be hurt. The board used to freeze only
 # the crow: patrols went on walking, their hitboxes went on calling hurt_player,
