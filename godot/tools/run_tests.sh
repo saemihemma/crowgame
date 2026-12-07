@@ -82,9 +82,11 @@ reset_store
 # from its corpse -- but the log could, so the log is now part of the result.
 run_scene() {
 	local scene="$1"
+	shift
 	local log
 	log="$(mktemp)"
-	"$GODOT" --headless --path "$HERE" "$scene" 2>&1 | tee "$log"
+	# Anything after the scene is passed to the engine (HoldProbe's --fixed-fps).
+	"$GODOT" --headless "$@" --path "$HERE" "$scene" 2>&1 | tee "$log"
 	local status=${PIPESTATUS[0]}
 	if grep -q "SCRIPT ERROR" "$log"; then
 		echo "=== runtime error in $scene ==="
@@ -123,7 +125,13 @@ reset_store
 run_scene res://tests/integration/DeathProbe.tscn
 death_status=$?
 reset_store
+# 2100 physics frames of a level standing still under a lesson and a board.
+# --fixed-fps makes each frame one physics tick with no wait between them, so
+# that is two seconds of wall clock rather than thirty-five.
+run_scene res://tests/integration/HoldProbe.tscn --fixed-fps 60
+hold_status=$?
+reset_store
 run_scene res://tests/integration/PerfProbe.tscn
 perf_status=$?
 
-exit $(( guard_status != 0 || asset_status != 0 || reach_status != 0 || unit_status != 0 || land_status != 0 || coin_status != 0 || owl_status != 0 || climb_status != 0 || shoot_status != 0 || death_status != 0 || perf_status != 0 ))
+exit $(( guard_status != 0 || asset_status != 0 || reach_status != 0 || unit_status != 0 || land_status != 0 || coin_status != 0 || owl_status != 0 || climb_status != 0 || shoot_status != 0 || death_status != 0 || hold_status != 0 || perf_status != 0 ))

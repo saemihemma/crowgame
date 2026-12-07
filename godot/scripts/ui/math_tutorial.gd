@@ -283,7 +283,7 @@ func _build() -> void:
 	_controls.add_theme_constant_override("separation", int(_layout("option_gap", 16)))
 	column.add_child(_controls)
 
-	UiFx.elastic_entrance.call_deferred(column)
+	UiFx.elastic_entrance_deferred(column)
 
 ## Rebuild the parts that change per card. The board, title bar and dots row are
 ## built once and kept: a card change should read as a page turn, not as the

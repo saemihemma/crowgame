@@ -19,6 +19,19 @@ static func _on_focus(button: Button, focused: bool) -> void:
 	var b := float(Config.fx("focus_brightness", 1.15))
 	tw.tween_property(button, "modulate", Color(b, b, 1.0) if focused else Color.WHITE, 0.12)
 
+## elastic_entrance at the end of the frame, for a panel that has no size until
+## it has been laid out -- and nothing at all if the panel is gone by then. A
+## lesson closed in the frame it opened used to hand a freed node to a typed
+## parameter, which the engine reports as an error rather than a no-op.
+static func elastic_entrance_deferred(node: Control) -> void:
+	_entrance_if_alive.call_deferred(node)
+
+## Untyped on purpose: a freed node is not a Control, and must get as far as the
+## check.
+static func _entrance_if_alive(node: Variant) -> void:
+	if is_instance_valid(node):
+		elastic_entrance(node)
+
 ## Elastic pop-in for panels/boards (DopamineFX.elasticEntrance equivalent).
 static func elastic_entrance(node: Control, duration := 0.3) -> void:
 	node.pivot_offset = node.size / 2.0

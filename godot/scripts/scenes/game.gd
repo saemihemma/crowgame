@@ -174,6 +174,7 @@ func _load_level(key: String) -> void:
 	EventBus.streak_changed.emit(streak, streak_paused)
 	transitioning = false
 	respawning = false
+	_in_beat = false
 	# Resolved BEFORE anything spawns: the door asks this every frame, and a door
 	# that spawned into a not-yet-known requirement would count as unlocked for
 	# the frame it took to find out.
@@ -189,6 +190,9 @@ func _load_level(key: String) -> void:
 	SaveManager.set_current_level(key)
 	_world.add_child(WorldAmbience.new())  # the world's air; leaves with _world
 	_spawn_entities()
+	# A level can be rebuilt under an overlay (a last-life reload that a board
+	# opened during): the new crow and the new patrols are held like the old.
+	_refresh_holds()
 	_setup_camera()
 	# ONE TRACK PER WORLD, from the theme, with the level able to override it.
 	#
@@ -654,7 +658,7 @@ func _count_big_coins() -> int:
 
 # ─── Damage / death / respawn ─────────────────────────────
 func hurt_player() -> void:
-	if respawning or transitioning:
+	if respawning or transitioning or _overlay_up():
 		return
 	lives -= 1
 	EventBus.lives_changed.emit(lives)
@@ -681,18 +685,19 @@ func hurt_player() -> void:
 ## so the child sees where they were before they are moved.
 func _stumble() -> void:
 	respawning = true
-	if _player:
-		_player.set_physics_process(false)
+	_in_beat = true
+	_refresh_holds()
 	var beat := DeathBeat.make(DeathBeat.Kind.STUMBLE)
 	beat.finished.connect(func() -> void:
-		if _player:
-			_player.set_physics_process(true)
+		_in_beat = false
+		_refresh_holds()
 		respawn_player())
 	add_child(beat)
 
 func player_die() -> void:
 	respawning = true
 	transitioning = true
+	_in_beat = true
 	AudioManager.play_event("player_die")
 	EventBus.player_died.emit()
 	# Coins collected this level are lost (back to level-start count).
@@ -705,8 +710,7 @@ func player_die() -> void:
 	# the cleared record and the big coins come back solid rather than as the
 	# ghosts of coins the child no longer has.
 	SaveManager.forget_level_run(LevelManager.get_current_level_key())
-	if _player:
-		_player.set_physics_process(false)
+	_refresh_holds()
 	# Full level reload, mirroring Phaser's scene.restart(): coins and enemies
 	# respawn, lives refill (handled by _load_level). Driven off the beat
 	# finishing rather than a parallel timer, so the two can never disagree about
@@ -744,7 +748,7 @@ func _blink_invuln() -> void:
 		respawning = false)
 
 func _check_pit_death() -> void:
-	if respawning or transitioning or _player == null or _parsed.is_empty():
+	if respawning or transitioning or _overlay_up() or _player == null or _parsed.is_empty():
 		return
 	var map_height := int(_parsed["height"]) * int(_parsed["tile_h"])
 	if _player.global_position.y > map_height + int(Config.fx("pit_margin", 64)):
@@ -783,7 +787,7 @@ func transition_to_level(target_level: String) -> void:
 	transitioning = true
 	if _player:
 		_player.velocity = Vector2.ZERO
-		_player.set_physics_process(false)
+	_refresh_holds()
 	# The run becomes a record HERE, at the door, and nowhere else. A big coin
 	# found on a run that ended in death does not count: death reloads the level
 	# and the coin comes back, which is what makes a run a run. Banking is
@@ -956,6 +960,57 @@ func _update_shake(delta: float) -> void:
 func get_player() -> CharacterBody2D:
 	return _player
 
+# ─── Who is holding the world ─────────────────────────────
+## Groups whose members can hurt the crow. Owls ("npc") are deliberately not
+## here: they drive the encounter the board belongs to.
+const HOSTILE_GROUPS: Array[StringName] = [&"enemy", &"hazard"]
+
+## True from a hit until its DeathBeat hands back. NOT the same as `respawning`,
+## which also covers the blink afterwards -- and the crow moves through the blink.
+var _in_beat := false
+
+## A question or a lesson is on screen.
+func _overlay_up() -> bool:
+	return is_math_challenge_active() or is_math_tutorial_active()
+
+## The one place that decides who may move. Every reason to hold the crow or the
+## level is state that already exists (an overlay up, a beat playing, a door
+## taken); this reads all of it and writes the answer, and everything that
+## changes one of those reasons calls it. Before, each of eight sites wrote the
+## crow's physics flag directly and the last writer won -- so closing a lesson
+## woke the crow under a board, a stumble woke it under either, and nothing held
+## the patrols at all: a roach walked into a crow that could not step aside and
+## took a heart during a question that is promised to be untimed.
+##
+## Hostiles wait for an overlay and for a DeathBeat (which promises the child
+## that "the world freezes"), and are free through the blink that follows it.
+## They are held by process mode rather than set_physics_process: that stops
+## their timers, tweens, animation and positional loop with them and takes their
+## hitboxes out of the physics space, so a held roach is still, silent and
+## harmless.
+func _refresh_holds() -> void:
+	if _player:
+		_player.set_physics_process(not (_overlay_up() or _in_beat or transitioning))
+	# A hit arrives inside a physics callback (a hitbox's body_entered), and the
+	# engine refuses to take bodies out of the physics space from in there. So
+	# from a physics tick the hostiles are held at the END of that tick; it reads
+	# the state again when it runs, so a hold that was already released by then
+	# is never applied late.
+	if Engine.is_in_physics_frame():
+		_hold_hostiles.call_deferred()
+	else:
+		_hold_hostiles()
+
+func _hold_hostiles() -> void:
+	if not is_inside_tree():
+		return
+	var held := _overlay_up() or _in_beat
+	var mode := Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_INHERIT
+	for group in HOSTILE_GROUPS:
+		for node in get_tree().get_nodes_in_group(group):
+			if is_ancestor_of(node):
+				node.process_mode = mode
+
 # ─── Math challenge overlay ───────────────────────────────
 var _math_challenge: CanvasLayer
 
@@ -975,8 +1030,7 @@ func launch_math_challenge(problem: Dictionary, opts: Dictionary) -> void:
 	AudioManager.duck_music(true)
 	_set_touch_visible(false)
 	_settle_camera_for_overlay()
-	if _player:
-		_player.set_physics_process(false)  # pause gameplay during the challenge
+	_refresh_holds()
 	_math_challenge.present(problem, opts)
 
 ## The lesson that precedes a challenge, hosted the same way and on the same
@@ -1030,25 +1084,28 @@ func launch_math_tutorial(tutorial: Dictionary, on_closed: Callable,
 		if not is_math_challenge_active():
 			_set_touch_visible(true)
 			AudioManager.duck_music(false)
-			if _player:
-				_player.set_physics_process(true)
+		# The caller's turn FIRST: this is where an owl opens the question the
+		# lesson was for, and the world must not get a frame of freedom between
+		# the two. Whatever is on screen once it returns decides the hold.
 		if on_closed.is_valid():
 			on_closed.call(payload)
+		_refresh_holds()
 	)
 	_set_touch_visible(false)
 	_settle_camera_for_overlay()
-	if _player:
-		_player.set_physics_process(false)
+	_refresh_holds()
 	_math_tutorial.present(tutorial, depth)
 	return true
 
 func _on_challenge_closed() -> void:
 	_math_challenge = null
-	_set_touch_visible(true)
+	# Only if the board was the last thing up, for the same reason as the duck
+	# below: live pads under a lesson that is still open take a thumb through it.
+	if not is_math_tutorial_active():
+		_set_touch_visible(true)
 	# Only if the board was the last thing up: the help button can leave a lesson
 	# open over a closing question, and lifting the duck under it would swell the
 	# level's track back in under a card that is still being read.
 	if not is_math_tutorial_active():
 		AudioManager.duck_music(false)
-	if _player:
-		_player.set_physics_process(true)
+	_refresh_holds()

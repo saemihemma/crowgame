@@ -263,3 +263,215 @@ func test_swapping_levels_moves_the_current_level_key() -> void:
 	g.free()
 	LevelManager.set_current_level(was_level)
 	ThemeManager.set_theme(was_theme)
+
+# ─── While a board or a lesson is up, the world waits ───────────────
+# A question is not a place a child can be hurt. The board used to freeze only
+# the crow: patrols went on walking, their hitboxes went on calling hurt_player,
+# and a roach took a heart off a crow that could not move -- 3 lives to 2 about
+# 2.3 seconds into a question on level_07. The stumble that followed then woke
+# the crow up and put it back at the level start, underneath the open board.
+#
+# Two promises, tested separately because either alone is not enough: nothing
+# can HURT the crow while an overlay is up (the guard), and nothing hostile
+# MOVES while it is up (the hold) -- so there is nothing waiting on top of the
+# crow when the board comes down. HoldProbe is the same thing against real
+# physics; these are the rules.
+
+## The smallest problem MathChallenge will draw.
+const HOLD_PROBLEM := {
+	"id": "hold_probe",
+	"domain": "addition",
+	"prompt": {"text": "1 + 1 = ?"},
+	"answer": {"mode": "mcq", "correct": 2, "options": [2, 3, 4, 5]},
+}
+const HOLD_LESSON := "counting.to_five"
+const POISON_SCENE := preload("res://scenes/PoisonProjectile.tscn")
+
+func _make_game_in(level: String) -> Node2D:
+	var g: Node2D = GAME_SCENE.instantiate()
+	g.level_key = level
+	Engine.get_main_loop().root.add_child(g)
+	return g
+
+func _open_board(g: Node2D) -> Node:
+	g.launch_math_challenge(HOLD_PROBLEM, {})
+	return g.get_math_challenge()
+
+func _open_lesson(g: Node2D, over_challenge: bool = false) -> Node:
+	g.launch_math_tutorial(TutorialManager.get_tutorial(HOLD_LESSON),
+		func(_payload: Dictionary): pass, TutorialManager.DEPTH_FULL, over_challenge)
+	return g.get_math_tutorial()
+
+func _enemies_of(g: Node2D) -> Array[Node]:
+	var mine: Array[Node] = []
+	for node in Engine.get_main_loop().get_nodes_in_group("enemy"):
+		if g.is_ancestor_of(node):
+			mine.append(node)
+	return mine
+
+func _death_beat_of(g: Node2D) -> DeathBeat:
+	for child in g.get_children():
+		if child is DeathBeat:
+			return child
+	return null
+
+func test_a_board_on_screen_keeps_the_crow_safe() -> void:
+	var g := _make_game()
+	var board := _open_board(g)
+	assert_true(g.is_math_challenge_active(), "the board is up")
+	g.hurt_player()
+	assert_eq(g.lives, 3, "nothing takes a heart during a question")
+	assert_true(not g.respawning, "and no stumble starts under the board")
+	assert_true(_death_beat_of(g) == null, "so there is no beat to wake the crow up later")
+
+	board._close()
+	assert_true(not g.is_math_challenge_active(), "the board is gone")
+	g.hurt_player()
+	assert_eq(g.lives, 2, "the level is live again once it closes")
+	assert_true(g.respawning, "and a hit is a hit")
+	g.free()
+
+func test_a_lesson_on_screen_keeps_the_crow_safe() -> void:
+	var g := _make_game()
+	var lesson := _open_lesson(g)
+	assert_true(g.is_math_tutorial_active(), "the lesson is up")
+	g.hurt_player()
+	assert_eq(g.lives, 3, "nothing takes a heart during a lesson")
+	assert_true(not g.respawning, "and no stumble starts under it")
+
+	lesson.skip()
+	assert_true(not g.is_math_tutorial_active(), "the lesson is gone")
+	g.hurt_player()
+	assert_eq(g.lives, 2, "the level is live again once it closes")
+	g.free()
+
+## The pit check is the other way to lose a heart, and it runs every physics
+## frame of the Game itself -- which nothing ever paused.
+func test_falling_is_not_counted_while_a_board_is_up() -> void:
+	var g := _make_game()
+	var board := _open_board(g)
+	g.get_player().global_position.y += 100000.0
+	g._check_pit_death()
+	assert_eq(g.lives, 3, "a crow below the map loses nothing during a question")
+	board._close()
+	g._check_pit_death()
+	assert_eq(g.lives, 2, "and is counted the moment the board closes")
+	g.free()
+
+func test_the_crow_is_held_until_the_board_closes() -> void:
+	var g := _make_game()
+	assert_true(g.get_player().is_physics_processing(), "the crow moves in a live level")
+	var board := _open_board(g)
+	assert_true(not g.get_player().is_physics_processing(), "held while the board is up")
+	board._close()
+	assert_true(g.get_player().is_physics_processing(), "handed back when it closes")
+	g.free()
+
+## The "?" on the board opens a lesson OVER the question. Whichever of the two
+## closes first, the other is still on screen and the crow is still held: the
+## old code let the last writer win, so closing the lesson woke the level up
+## under a board that was still being answered.
+func test_the_crow_stays_held_until_the_last_overlay_closes() -> void:
+	var g := _make_game()
+	var board := _open_board(g)
+	var lesson := _open_lesson(g, true)
+	assert_true(g.is_math_tutorial_active(), "the help lesson opened over the board")
+	lesson.skip()
+	assert_true(not g.get_player().is_physics_processing(),
+		"closing the lesson leaves the crow held: the question is still up")
+	board._close()
+	assert_true(g.get_player().is_physics_processing(), "released with the last of them")
+
+	# And the other order: a question that closes while its help is still open.
+	board = _open_board(g)
+	lesson = _open_lesson(g, true)
+	board._close()
+	assert_true(not g.get_player().is_physics_processing(),
+		"closing the board leaves the crow held: the lesson is still up")
+	lesson.skip()
+	assert_true(g.get_player().is_physics_processing(), "released with the last of them")
+	g.free()
+
+## A stumble's beat ends by handing the crow back -- and it must ask whether the
+## crow is anyone's to hand back. If a board opened during the beat, it is not.
+func test_a_stumble_that_ends_under_a_board_does_not_wake_the_crow() -> void:
+	var g := _make_game()
+	g.hurt_player()
+	var beat := _death_beat_of(g)
+	assert_true(beat != null, "a hit with lives in hand starts the beat")
+	assert_true(not g.get_player().is_physics_processing(), "and holds the crow for it")
+	var board := _open_board(g)
+	beat.finished.emit()
+	assert_true(not g.get_player().is_physics_processing(),
+		"the beat ending does not wake a crow the board is holding")
+	board._close()
+	assert_true(g.get_player().is_physics_processing(), "the board closing does")
+	g.free()
+
+## The other half of the same handler, pinned so the hold cannot grow: when the
+## beat ends with nothing else on screen the crow moves at once, through the
+## blink. Invulnerable is not the same as frozen.
+func test_the_crow_moves_again_when_a_stumble_ends() -> void:
+	var g := _make_game()
+	g.hurt_player()
+	_death_beat_of(g).finished.emit()
+	assert_true(g.respawning, "still blinking, still safe")
+	assert_true(g.get_player().is_physics_processing(), "and already moving")
+	g.free()
+
+## Hostile things wait; the owls do not. level_07 is the first level with a
+## patrol in it, and the one the bug was reproduced on.
+func test_patrols_wait_while_a_board_is_up_and_owls_do_not() -> void:
+	var g := _make_game_in("level_07")
+	var enemies := _enemies_of(g)
+	assert_true(enemies.size() > 0, "level_07 has patrols")
+	var owls: Array[Node] = []
+	for node in Engine.get_main_loop().get_nodes_in_group("npc"):
+		if g.is_ancestor_of(node):
+			owls.append(node)
+	assert_true(owls.size() > 0, "and owls")
+
+	var board := _open_board(g)
+	for enemy in enemies:
+		assert_true(not enemy.can_process(), "%s is held during a question" % enemy.name)
+	for owl in owls:
+		assert_true(owl.can_process(), "%s keeps bobbing during a question" % owl.name)
+	board._close()
+	for enemy in enemies:
+		assert_true(enemy.can_process(), "%s walks again afterwards" % enemy.name)
+
+	var lesson := _open_lesson(g)
+	for enemy in enemies:
+		assert_true(not enemy.can_process(), "%s is held during a lesson" % enemy.name)
+	lesson.skip()
+	for enemy in enemies:
+		assert_true(enemy.can_process(), "%s walks again after the lesson" % enemy.name)
+	g.free()
+
+## A poison blob already in the air when the board opens must not finish its arc
+## onto a crow that cannot step aside.
+func test_a_blob_in_the_air_waits_too() -> void:
+	var g := _make_game()
+	var blob: Node = POISON_SCENE.instantiate()
+	blob.setup(g.get_player().global_position + Vector2(0, -200), Vector2.ZERO)
+	g.get_node("World").add_child(blob)
+	assert_true(blob.can_process(), "a blob falls in a live level")
+	var board := _open_board(g)
+	assert_true(not blob.can_process(), "and hangs where it is during a question")
+	board._close()
+	assert_true(blob.can_process(), "then falls")
+	g.free()
+
+## DeathBeat promises "the world freezes". The crow always did; the patrols now
+## do too, and walk again with the blink -- which is when the crow can move.
+func test_patrols_wait_through_a_stumble_and_walk_again_after_it() -> void:
+	var g := _make_game_in("level_07")
+	var enemies := _enemies_of(g)
+	assert_true(enemies.size() > 0, "level_07 has patrols")
+	g.hurt_player()
+	for enemy in enemies:
+		assert_true(not enemy.can_process(), "%s is held for the beat" % enemy.name)
+	_death_beat_of(g).finished.emit()
+	for enemy in enemies:
+		assert_true(enemy.can_process(), "%s walks again when it ends" % enemy.name)
+	g.free()
