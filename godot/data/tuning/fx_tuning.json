@@ -39,6 +39,47 @@
   "dust_alpha": 0.8,
   "laser_alpha": 0.8,
   "focus_brightness": 1.15,
+  "ambience": {
+    "_comment": "The air of each world (scripts/ui/fx/world_ambience.gd): the motes brand/LEVEL_ART_BIBLE.md lists under each world's 'Particles'. `worlds` is keyed by THEME id and each entry is one mote type. shape: dot | tumble (a sliver turning over: leaves, confetti, a feather) | glint (a twinkling point that opens into a cross) | puff (grows as it rises) | balloon | streak (a vertical ray `width` px wide and `size` px tall, brightest at its foot). colors are palette ROLES from that world's theme, never hex. Ranges are [low, high] and each mote picks once: size and sway_px in px, vx/vy in px/s (negative vy rises), period_s is one sway/tumble/twinkle. depth is parallax, 0 pinned to the screen and 1 moving with the world; the scenery strips are 0.10/0.25/0.45, so the air sits above that. band is the slice of screen height the type lives in, top to bottom, 0..1. duty is the part of a glint's cycle it is lit. waves turns a type into a formation: its motes stand evenly across the screen and sway in a travelling wave with that many crests, which is how a row of streaks becomes an aurora curtain (give such a type one vx and one period, not ranges, or the curtain frays). fade_up thins a mote toward the top of its band. layer 'front' puts a type on the sparse pass in front of the world: keep those to one- and two-pixel dots, because everything on the back pass is behind the crow by construction and these are not. max_motes is a hard cap on the whole field and a promise about cost; test_world_ambience.gd holds every world to it. Under reduced motion each type keeps reduced_motion_keep of its count and nothing drifts.",
+    "max_motes": 120,
+    "back_layer": -80,
+    "front_layer": 1,
+    "margin_px": 24,
+    "reduced_motion_keep": 0.4,
+    "seed": 7,
+    "worlds": {
+      "emberwood": [
+        {"_what": "pollen", "shape": "dot", "count": 28, "colors": ["light", "paper"], "alpha": 0.6, "size": [2, 3], "vx": [3, 9], "vy": [-3, 2], "sway_px": [4, 10], "period_s": [4, 7], "depth": [0.5, 0.8], "band": [0.0, 0.8]},
+        {"_what": "falling leaves", "shape": "tumble", "count": 14, "colors": ["accent", "accent", "ground_lit", "secondary"], "alpha": 1.0, "size": [6, 7], "vx": [-12, -5], "vy": [13, 22], "sway_px": [8, 16], "period_s": [1.8, 2.8], "depth": [0.6, 0.9], "band": [0.0, 1.0]},
+        {"_what": "pollen close to the eye", "shape": "dot", "layer": "front", "count": 3, "colors": ["light"], "alpha": 0.35, "size": [2, 2], "vx": [6, 12], "vy": [-3, 2], "sway_px": [6, 12], "period_s": [4, 6], "depth": [1.15, 1.3], "band": [0.0, 0.8]}
+      ],
+      "prism_hollow": [
+        {"_what": "slow-falling cyan motes", "shape": "dot", "count": 30, "colors": ["accent"], "alpha": 0.6, "size": [2, 3], "vx": [-2, 2], "vy": [5, 11], "sway_px": [2, 6], "period_s": [3, 6], "depth": [0.5, 0.85], "band": [0.0, 1.0]},
+        {"_what": "crystal glints", "shape": "glint", "count": 14, "colors": ["accent", "paper"], "alpha": 0.8, "size": [1, 2], "period_s": [2.6, 3.4], "duty": 0.7, "depth": [0.3, 0.55], "band": [0.05, 0.9]},
+        {"_what": "the occasional magenta spark", "shape": "glint", "count": 4, "colors": ["light"], "alpha": 0.9, "size": [2, 2], "period_s": [5, 8], "duty": 0.12, "depth": [0.45, 0.6], "band": [0.1, 0.8]}
+      ],
+      "sugarstorm": [
+        {"_what": "confetti", "shape": "tumble", "count": 34, "colors": ["primary", "accent", "light", "paper"], "alpha": 0.45, "size": [6, 6], "vx": [-8, 8], "vy": [10, 22], "sway_px": [6, 14], "period_s": [1.2, 2.2], "depth": [0.5, 0.9], "band": [0.0, 1.0]},
+        {"_what": "sparkles", "shape": "glint", "count": 14, "colors": ["accent", "paper"], "alpha": 0.8, "size": [1, 2], "period_s": [1.6, 2.6], "duty": 0.6, "depth": [0.2, 0.5], "band": [0.0, 0.75]},
+        {"_what": "rising balloons", "shape": "balloon", "count": 3, "colors": ["primary", "light", "accent"], "alpha": 0.8, "size": [10, 12], "vx": [-3, 3], "vy": [-14, -9], "sway_px": [3, 6], "period_s": [3, 5], "depth": [0.35, 0.5], "band": [0.0, 1.0]}
+      ],
+      "geyserworks": [
+        {"_what": "rising smoke", "shape": "puff", "count": 7, "colors": ["mid"], "alpha": 0.45, "size": [8, 12], "vx": [2, 6], "vy": [-12, -7], "sway_px": [2, 5], "period_s": [4, 7], "depth": [0.5, 0.7], "band": [0.25, 1.0], "fade_up": true},
+        {"_what": "steam", "shape": "puff", "count": 4, "colors": ["paper"], "alpha": 0.14, "size": [6, 9], "vx": [2, 6], "vy": [-18, -12], "sway_px": [2, 4], "period_s": [3, 5], "depth": [0.7, 0.9], "band": [0.45, 1.0], "fade_up": true},
+        {"_what": "embers", "shape": "dot", "count": 28, "colors": ["accent", "light"], "alpha": 1.0, "size": [2, 3], "vx": [-4, 6], "vy": [-34, -16], "sway_px": [3, 7], "period_s": [1.2, 2.4], "depth": [0.55, 0.9], "band": [0.15, 1.0], "fade_up": true},
+        {"_what": "falling ash", "shape": "dot", "count": 12, "colors": ["enemy_pop"], "alpha": 0.4, "size": [2, 2], "vx": [-5, -1], "vy": [8, 14], "sway_px": [3, 6], "period_s": [3, 5], "depth": [0.5, 0.8], "band": [0.0, 1.0]},
+        {"_what": "embers close to the eye", "shape": "dot", "layer": "front", "count": 3, "colors": ["accent"], "alpha": 0.7, "size": [2, 2], "vx": [-4, 6], "vy": [-40, -26], "sway_px": [4, 8], "period_s": [1.5, 2.5], "depth": [1.15, 1.3], "band": [0.3, 1.0], "fade_up": true}
+      ],
+      "aurora_spire": [
+        {"_what": "stars", "shape": "glint", "count": 16, "colors": ["paper"], "alpha": 0.85, "size": [1, 2], "period_s": [2.6, 3.4], "duty": 0.75, "depth": [0.02, 0.05], "band": [0.0, 0.5]},
+        {"_what": "aurora shimmer, upper curtain", "shape": "streak", "count": 26, "colors": ["accent"], "alpha": 0.3, "size": [30, 66], "width": [6, 14], "vx": [5, 5], "sway_axis": "y", "sway_px": [14, 14], "period_s": [9, 9], "waves": 1.5, "depth": [0.04, 0.04], "band": [0.1, 0.3]},
+        {"_what": "aurora shimmer, lower curtain", "shape": "streak", "count": 20, "colors": ["light"], "alpha": 0.24, "size": [24, 48], "width": [6, 14], "vx": [-3, -3], "sway_axis": "y", "sway_px": [18, 18], "period_s": [13, 13], "waves": 1.0, "depth": [0.08, 0.08], "band": [0.24, 0.44]},
+        {"_what": "drifting snow", "shape": "dot", "count": 34, "colors": ["paper", "ground_lit"], "alpha": 0.85, "size": [2, 3], "vx": [-12, -4], "vy": [14, 28], "sway_px": [4, 9], "period_s": [2.5, 4.5], "depth": [0.5, 0.9], "band": [0.0, 1.0]},
+        {"_what": "the occasional feather", "shape": "tumble", "count": 1, "colors": ["paper"], "alpha": 0.9, "size": [8, 8], "vx": [-10, -6], "vy": [9, 12], "sway_px": [14, 18], "period_s": [2.6, 3.2], "depth": [0.8, 0.9], "band": [0.0, 1.0]},
+        {"_what": "snow close to the eye", "shape": "dot", "layer": "front", "count": 4, "colors": ["paper"], "alpha": 0.6, "size": [2, 2], "vx": [-16, -9], "vy": [30, 42], "sway_px": [5, 9], "period_s": [2.5, 3.5], "depth": [1.15, 1.3], "band": [0.0, 1.0]}
+      ]
+    }
+  },
   "streak": {
     "_comment": "Consecutive first-attempt-correct answers needed before the owl ring catches fire, and before it goes hot. One source for both the ring art and the toast, so the two cannot describe different moments.",
     "flame": 3,

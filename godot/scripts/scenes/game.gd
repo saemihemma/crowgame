@@ -187,6 +187,7 @@ func _load_level(key: String) -> void:
 	# Persist where the player is (GameScene.ts does this on create) so the
 	# main menu's Continue resumes the right level.
 	SaveManager.set_current_level(key)
+	_world.add_child(WorldAmbience.new())  # the world's air; leaves with _world
 	_spawn_entities()
 	_setup_camera()
 	# ONE TRACK PER WORLD, from the theme, with the level able to override it.
