@@ -11,10 +11,12 @@ extends Control
 ## THE PROGRESS BAR MEASURES REAL WORK. It is not a timer dressed as a bar. The
 ## queue below is requested through ResourceLoader's threaded API and the bar
 ## reads `load_threaded_get_status`, so it moves when bytes land and stalls when
-## they do not. The work is also worth doing: the level music and the world's
-## parallax strips are the biggest things the game streams, and pulling them in
-## here is why the first level does not hitch on its first bar of music. A bar
-## with nothing behind it would be the same lie as the old "Hleð...".
+## they do not. The work is also worth doing: the title track and the world's
+## parallax strips are the first big files the game needs, and pulling them in
+## here means neither is fetched on the press that starts the music. (Fetching is
+## all it buys: what kept the first bar from freezing a frame was decoding, and
+## that is AudioManager's music players asking for stream playback.) A bar with
+## nothing behind it would be the same lie as the old "Hleð...".
 ##
 ## WHY THE PRESS EXISTS, AND WHY IT IS NOT SKIPPABLE. Browsers refuse to start
 ## audio until the page has had a real user gesture, so a title screen that

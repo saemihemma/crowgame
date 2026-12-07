@@ -49,6 +49,21 @@ const LOUDER_THAN := [
 ]
 
 
+## Music is decoded as it plays; everything else is left to the platform.
+##
+## On the web the default is to decode a whole stream to PCM before playing it.
+## For a two-minute track that was a second-long freeze on the title press and
+## on every level entry, so both music players (they swap roles on a crossfade,
+## so it has to be both) ask for stream playback. The bed keeps the default: it
+## was not measured, and a setting nobody measured is not a fix.
+func test_both_music_players_stream_and_nothing_else_is_forced_to() -> void:
+	assert_eq(AudioManager._music_player.playback_type, AudioServer.PLAYBACK_TYPE_STREAM,
+		"the playing music player streams")
+	assert_eq(AudioManager._music_spare.playback_type, AudioServer.PLAYBACK_TYPE_STREAM,
+		"and so does the one a crossfade swaps in")
+	assert_eq(AudioManager._bed_player.playback_type, AudioServer.PLAYBACK_TYPE_DEFAULT,
+		"the ambience bed keeps the platform default")
+
 func test_the_reward_ladder_is_in_order() -> void:
 	for pair in LOUDER_THAN:
 		var louder := float((_sfx().get(pair[0], {}) as Dictionary).get("volume", 0.0))

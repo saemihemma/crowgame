@@ -76,6 +76,19 @@ func _ready() -> void:
 	_music_spare = AudioStreamPlayer.new()
 	_music_spare.bus = "Master"
 	add_child(_music_spare)
+	# MUSIC IS STREAMED, NOT SAMPLED, and only music.
+	#
+	# The web export's default playback type is Sample: the browser is handed a
+	# stream fully decoded to PCM before its first note. That is right for a
+	# 0.3 s coin and wrong for a two-minute track -- about 40 MB of buffer per
+	# track, decoded on the main thread at the moment of the first play, which
+	# measured as a 0.8 to 1.1 s frozen frame on the title press and again on
+	# entering a level, and copied whole again on every loop. As a stream the
+	# mixer decodes it a block at a time as it plays. Every other player keeps
+	# the default, because for a short sound the sample path is the cheap one.
+	# On desktop this is already what happens and the line changes nothing.
+	for player in [_music_player, _music_spare]:
+		player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_bed_player = AudioStreamPlayer.new()
 	_bed_player.bus = "Master"
 	add_child(_bed_player)
