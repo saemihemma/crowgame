@@ -6,7 +6,30 @@ Authority: Owner-requested production record. PRODUCT.md, current runtime contra
 Recorded 2026-12-03. Baseline main: `8977c3dc74a868fbed054a63e9ee97dbd938b581`.
 Working branch: `codex/crowgame-art-and-feel`.
 
-## Delivery state — read first
+## Current recovery state — 2026-12-07
+
+The implementation and rebuilt browser export were **not pushed**. A remote
+comparison against baseline confirms this branch changes only this recovery file;
+main remains at the original baseline.
+
+Automated workspace maintenance removed the previous local checkout, including
+its Git objects, source edits, generated runtime art and verification files.
+The workspace is available again, but `crowgame/` is absent. A recovery search
+found no code archive or source manifest in saved files; the two general-model
+concept image versions remain available.
+
+Remote checks also confirmed:
+- implementation tree `687383dfa3b22204f28b6161c9c333fef3e561d6`: 404 Not Found;
+- local commit `b0a97cd`: 422 No commit found;
+- no implementation commit exists after the previously recorded remote
+  checkpoint `5127972487c1e9737b567743359a2ed66872abb9`.
+
+The older sections below are a historical record, not evidence that the local
+files can still be restored by reconnecting. Their test results describe the
+lost implementation; any reconstruction requires fresh verification. Re-cloning
+GitHub recovers the baseline and these notes, not the missing 131-file change.
+
+## Historical delivery state — 2026-12-03
 
 The execution environment became unavailable during final integration and Git upload.
 This document preserves decisions, research, work locations and observed verification.
