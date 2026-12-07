@@ -122,3 +122,30 @@ func test_scenes_carry_no_hardcoded_sprite_offset() -> void:
 		assert_true(sprites_seen > 0,
 			"%s has a sprite node to check; if it does not, this scene no longer belongs in the list"
 				% path.get_file())
+
+## A SPRITE THAT IS IN THE TREE IS A SPRITE THAT IS DRAWING SOMETHING.
+##
+## The cockroach walked its patrol, took hearts and drew nothing at all: its
+## script played the first animation name its frames reported, and every new
+## SpriteFrames carries an empty "default" that sorts ahead of "walk". Nothing
+## noticed, because every other check here asks where a sprite sits and none
+## asked whether there was a picture in it.
+##
+## So: put each of these in the tree as the game does, and look at what its
+## animated sprites are actually showing.
+func test_animated_sprites_show_a_frame() -> void:
+	const SCENES := ["res://scenes/Enemy.tscn", "res://scenes/Coin.tscn",
+			"res://scenes/BigCoin.tscn"]
+	var tree := Engine.get_main_loop() as SceneTree
+	for path in SCENES:
+		var node: Node = (load(path) as PackedScene).instantiate()
+		tree.root.add_child(node)
+		var seen := 0
+		for child in node.find_children("*", "AnimatedSprite2D", true, false):
+			var sprite := child as AnimatedSprite2D
+			seen += 1
+			assert_true(sprite.sprite_frames != null
+					and sprite.sprite_frames.get_frame_count(sprite.animation) > 0,
+				"%s shows animation '%s', which has frames in it" % [path.get_file(), sprite.animation])
+		assert_true(seen > 0, "%s has an animated sprite to check" % path.get_file())
+		node.free()

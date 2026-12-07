@@ -38,8 +38,11 @@ func _ready() -> void:
 		var frames := SpriteSheet.frames(SPRITE_KEY)
 		if frames != null:
 			_sprite.sprite_frames = frames
-			var anim_name := frames.get_animation_names()[0] if frames.get_animation_names().size() > 0 else "default"
-			_sprite.play(anim_name)
+			# The registry's own name for it. Not "whichever name comes first":
+			# every SpriteFrames is born with an empty "default", which sorts
+			# ahead of "walk", and a roach playing that one patrols and takes
+			# hearts while drawing nothing.
+			_sprite.play(String(SpriteSheet.entry(SPRITE_KEY).get("anim", "default")))
 		_sprite.offset = SpriteSheet.anchor_offset(SPRITE_KEY, SpriteSheet.grounding_sink())
 	elif _sprite is Sprite2D:
 		var tex := SpriteSheet.texture(SPRITE_KEY)
