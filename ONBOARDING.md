@@ -222,7 +222,9 @@ Boot ──▶ Login ("Who's playing?")  ──▶ MainMenu ──▶ LevelSelec
 - Do not edit `godot/data/levels/compiled/**` — author the spec, then compile.
 - Do not move Tier-1 constants into tuning JSON.
 - Do not decompose `learner_state_manager.gd`.
-- Do not add a `pin_hash` column, or send the PIN anywhere.
+- The PIN goes to `/auth/signup` and `/auth/signin` and nowhere else, and the
+  server stores it only as the scrypt hash in `accounts.pin_hash` (migration
+  007). Do not log it, put it in an error report, or send it on any other route.
 - Do not make the API base configurable from client storage again.
 - Do not commit `output/web/*.gz` — the Docker build generates them.
 - Do not hand-edit `godot/data/math/problems_curriculum.json`.

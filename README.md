@@ -86,8 +86,10 @@ silent drift the fixtures exist to catch.
 ## Two things that have misled people
 
 - **The 4-digit PIN is not security.** It is a "which kid am I" selector on a
-  shared family device. The game does check it, but it never reaches the server,
-  `_hash_pin()` is reversible by inspection, and clearing site data bypasses it.
+  shared family device. On the device `_hash_pin()` is reversible by inspection
+  and clearing site data bypasses it. It does reach the server: creating a player
+  or signing in posts the username and PIN, and the server keeps a salted scrypt
+  hash behind a per-account attempt limit (migration 007).
   See [PRIVACY.md](./PRIVACY.md).
 - **The Apache-2.0 licence covers code and data, not art and audio.** Assets
   under `godot/assets/**` have their own terms — see [NOTICE](./NOTICE) and

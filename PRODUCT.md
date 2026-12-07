@@ -161,8 +161,9 @@ makes it safe is that **a wrong answer pauses it and never resets it** — the o
 thing a child might want to protect is the one thing a wrong answer cannot take
 away. Whether it should exist at all is open; see `roadmap.md`.
 
-**The 4-digit PIN is a "which kid am I" selector, not security.** It is never
-sent anywhere. See [PRIVACY.md](./PRIVACY.md).
+**The 4-digit PIN is a "which kid am I" selector, not security.** It is sent to
+Hörmann's own server, and only there, so a child can sign in to their progress
+from another machine. See [PRIVACY.md](./PRIVACY.md).
 
 **The only PII collected is a parent's email address.** Children carry a display
 name and nothing else. A delete path exists from the first release that stores

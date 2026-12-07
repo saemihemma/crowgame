@@ -519,19 +519,31 @@ acts on.
 Railway's `DATABASE_URL` user is one, so the API drops to a non-superuser role per
 transaction. Without that, the policies are decorative.
 
-### 3. The PIN never leaves the device
+### 3. The PIN is a small credential, and the attempt limit is what guards it
 
-`_hash_pin()` computes `btoa(pin + ':' + username.toLowerCase())` — the lowercase
-matters, because `login()` matches the username case-insensitively and would
-otherwise fail to recognise its own hash. It is reversible by inspection. The 4-digit PIN is a "which kid am I" selector on a shared family
-device. It is not authentication, it never has been, and no server verifies it.
+This section used to be headed "The PIN never leaves the device". That stopped
+being true with migration 007 (the owner's decision of 2026-08: a child signs in
+to their own progress from any machine with a username and a PIN). What ships:
 
-So: never transmitted, never stored server-side, and there is **no `pin_hash`
-column**. Building one would import a fake credential for a minor into a
-database.
+- **On the device**, `_hash_pin()` computes `btoa(pin + ':' + username.toLowerCase())`
+  — the lowercase matters, because `login()` matches the username
+  case-insensitively and would otherwise fail to recognise its own hash. It is
+  reversible by inspection, and clearing site data bypasses it. Locally the PIN
+  is still a "which kid am I" selector.
+- **On the wire**, `systems/cloud_sync.gd` posts `{username, pin}` to
+  `/auth/signup` when a player is created and a server is reachable, and to
+  `/auth/signin` from the sign-in screen (`scenes/login.gd`).
+- **On the server**, `accounts.pin_hash` holds a salted scrypt hash
+  (`server/src/lib/pinAuth.ts`). A 4-digit PIN is about 13 bits, so the hash is
+  not the protection: the per-account lock (`LOCK_AFTER` misses, `LOCK_MINUTES`)
+  and the per-IP rate limit are. `server/migrations/007_username_pin_accounts.sql`
+  states what that is and is not worth, and what must change if the PIN ever
+  guards more than one child's maths progress.
 
-The only PII collected anywhere is the parent's email address. Children carry a
-display name and nothing else.
+Server-side, a child carries a username, a display name and, when the profile
+has one, a birth year (`cloud_sync.gd` sends `birthYear` when it binds a
+profile). A parent's email address is held only for families that enrolled by
+email.
 
 ### 4. The sync unit is the save blob, arbitrated by `problemsAttempted`
 

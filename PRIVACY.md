@@ -41,9 +41,13 @@ Whether or not you use cloud save, the game keeps this on the device:
 children sharing one iPad can each find their own progress. The game does compare
 what is typed against what was set, and answers a wrong one on screen.
 
-What makes it not a password is everything else about it. It never leaves the
-device and no server ever sees it. It is stored with a scramble that is reversible
-by anyone who looks. And **anyone holding the device can bypass it** by clearing
+What makes it not a password is everything else about it. It is four digits. On
+the device it is stored with a scramble that is reversible by anyone who looks.
+When the game can reach Hörmann's server, the player name and the PIN are sent
+there when a player is created and when someone signs in, so the same child can
+be found from another machine; the server keeps the PIN only in a scrambled form
+it cannot read back, and stops answering for a while after several wrong tries.
+And **anyone holding the device can bypass it** by clearing
 the site's data, which starts the game over. So do not treat it as protecting
 anything from a determined person — it is a "which kid am I" gate, not security.
 

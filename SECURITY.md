@@ -91,11 +91,16 @@ anything that recovers a device token from stored data.
 
 ## Known, accepted, and not a vulnerability
 
-- **The 4-digit child PIN is not authentication.** It is a "which kid am I"
-  selector on a shared family device. It is never transmitted, no server verifies
-  it, and `_hash_pin()` is reversible base64 despite the name. Reports that the
-  PIN can be bypassed on a device someone is already holding are working as
-  intended. Reports that the PIN reaches the server would be a real bug.
+- **On a device, the 4-digit child PIN is not authentication.** It is a "which
+  kid am I" selector on a shared family device, and the local `_hash_pin()` is
+  reversible base64 despite the name. Reports that the PIN can be bypassed on a
+  device someone is already holding are working as intended.
+- **The PIN does reach the server, on two routes.** `/auth/signup` and
+  `/auth/signin` take a username and PIN; the server keeps a salted scrypt hash
+  and locks the account after repeated misses (migration 007). A 4-digit PIN is
+  small and the attempt limit is the protection. Real bugs here: a way round the
+  per-account lock, the PIN appearing in a log or an error report, or the PIN
+  sent on any other route.
 - **Anyone holding an enrolled device can act as that family.** That is what
   enrolling a device means, and it matches how families actually share tablets.
 - **A child can answer wrongly on purpose.** There is no anti-cheat and none is
