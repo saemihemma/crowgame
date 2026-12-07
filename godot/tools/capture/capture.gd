@@ -67,7 +67,11 @@ const BOARD_SETTLE_FRAMES := 30
 ## short of the 600ms (~36 frame) re-enable that ends it.
 const WRONG_HOLD_FRAMES := 18
 
-const OUT_DIR := "res://../output/godot-shots"
+const DEFAULT_OUT_DIR := "res://../output/godot-shots"
+## CROW_SHOT_DIR points the shots somewhere else, as an absolute path. Without it
+## every run writes into the tracked directory, so two captures at once overwrite
+## each other and a scratch look at one level shows up as a diff in git.
+var _out_dir := DEFAULT_OUT_DIR
 const DEFAULT_VARIANTS := "play"
 
 var _jobs: Array[Dictionary] = []
@@ -109,7 +113,10 @@ func _ready() -> void:
 	for key in levels:
 		for variant in variants:
 			_jobs.append({"level": key, "variant": variant})
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
+	var override := OS.get_environment("CROW_SHOT_DIR")
+	if override != "":
+		_out_dir = override
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	print("[capture] levels: ", ", ".join(levels))
 	print("[capture] variants: ", ", ".join(variants))
 	_load_next()
@@ -550,7 +557,7 @@ func _capture_and_advance() -> void:
 	# The viewport texture is only valid after the frame has actually been drawn.
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	var path := "%s/%s-%s.png" % [OUT_DIR, job["level"], job["variant"]]
+	var path := "%s/%s-%s.png" % [_out_dir, job["level"], job["variant"]]
 	var err := image.save_png(path)
 	if err != OK:
 		push_error("[capture] save failed for %s: %d" % [path, err])

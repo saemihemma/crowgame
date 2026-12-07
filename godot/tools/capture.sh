@@ -12,7 +12,9 @@
 #           door-locked | door-locked-part | bigcoins | bigcoins-ghost | bonus-owl |
 #           hud-hurt | hud-streak | hud-ability
 #           (see tools/capture/capture.gd).
-# Writes output/godot-shots/<level>-<variant>.png.
+# Writes output/godot-shots/<level>-<variant>.png, or into CROW_SHOT_DIR
+# (absolute path) when that is set -- use it for scratch looks and for running
+# two captures at once.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:-godot}"
