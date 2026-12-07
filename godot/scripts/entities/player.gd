@@ -55,6 +55,7 @@ var _step_travel := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
+	add_child(CrowScarf.new())  # his scarlet scarf (BRAND 2.3); draws only, touches nothing
 	_size_body()
 	_tuning = DataManager.get_dict("PLAYER_TUNING")
 	if _tuning.is_empty():

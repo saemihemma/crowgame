@@ -427,7 +427,9 @@ restyle him.** What is missing is the animation set and the scarf.
 - **The scarf** (`hero` `#E23B3B`) is drawn into every frame, 20-28px trailing.
   It is the single highest-value addition in the brand system: it gives him a
   logo, free secondary motion, readability against all five worlds, and a state
-  channel. BRAND_SYSTEM §2.3 has the per-state behaviour table.
+  channel. BRAND_SYSTEM §2.3 has the per-state behaviour table. Until it is
+  drawn, `godot/scripts/entities/crow_scarf.gd` trails one from his neck in
+  code; frames with the scarf in them replace that node.
 - **Squash and stretch is code, not frames.** `land` and `jump` deformations are
   tweens on the sprite (§9.2). Do not draw them.
 

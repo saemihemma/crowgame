@@ -48,6 +48,28 @@
     "pop_ms": 140,
     "pop_rise_share": 0.4
   },
+  "scarf": {
+    "_comment": "Hörmann's scarf (scripts/entities/crow_scarf.gd; BRAND 2.3 asks for 20-28px trailing behind him). A chain of `segments` links, length_px in all, pinned at his neck and stepped on the physics tick. Forces are accelerations in px/s^2: gravity down; breeze toward his back, which is what makes it lie along him at rest instead of hanging down his chest; and his own velocity reversed -- times wind_x sideways, which is what makes it stream when he runs; times wind_fall when he is falling, which lifts it; and times wind_rise when he is rising, kept small because a scarf pushed down on take-off lies across his chest for the whole climb. damping is how much of last tick's motion a link keeps (1 never settles, 0 has no swing). stiffness_passes is how hard the links hold their length, and min_fold how sharply it may bend: the least distance between a link's two neighbours, in link lengths, where 2 is a rod and 0 lets it fold flat on itself. flutter ripples it across its length at flutter_hz once he is moving at flutter_full_speed px/s; sway moves it gently when he is not, one sway per sway_period_s (BRAND: 1.2s). Neither runs under reduced motion. snap_px: if his neck moves further than this in one tick he was moved, not walking (a respawn, a door), and the scarf is laid out at rest instead of dragged. width_px at the neck tapering to tail_width_px, knot_px square where it is tied. Colour is the `hero` role with an `ink_world` outline.",
+    "segments": 6,
+    "length_px": 24,
+    "width_px": 3,
+    "tail_width_px": 2,
+    "knot_px": 4,
+    "gravity": 240,
+    "breeze": 700,
+    "wind_x": 9.0,
+    "wind_fall": 1.2,
+    "wind_rise": 0.3,
+    "damping": 0.9,
+    "stiffness_passes": 3,
+    "min_fold": 1.7,
+    "flutter": 700,
+    "flutter_hz": 5.0,
+    "flutter_full_speed": 160,
+    "sway": 260,
+    "sway_period_s": 1.2,
+    "snap_px": 96
+  },
   "ambience": {
     "_comment": "The air of each world (scripts/ui/fx/world_ambience.gd): the motes brand/LEVEL_ART_BIBLE.md lists under each world's 'Particles'. `worlds` is keyed by THEME id and each entry is one mote type. shape: dot | tumble (a sliver turning over: leaves, confetti, a feather) | glint (a twinkling point that opens into a cross) | puff (grows as it rises) | balloon | streak (a vertical ray `width` px wide and `size` px tall, brightest at its foot). colors are palette ROLES from that world's theme, never hex. Ranges are [low, high] and each mote picks once: size and sway_px in px, vx/vy in px/s (negative vy rises), period_s is one sway/tumble/twinkle. depth is parallax, 0 pinned to the screen and 1 moving with the world; the scenery strips are 0.10/0.25/0.45, so the air sits above that. band is the slice of screen height the type lives in, top to bottom, 0..1. duty is the part of a glint's cycle it is lit. waves turns a type into a formation: its motes stand evenly across the screen and sway in a travelling wave with that many crests, which is how a row of streaks becomes an aurora curtain (give such a type one vx and one period, not ranges, or the curtain frays). fade_up thins a mote toward the top of its band. layer 'front' puts a type on the sparse pass in front of the world: keep those to one- and two-pixel dots, because everything on the back pass is behind the crow by construction and these are not. max_motes is a hard cap on the whole field and a promise about cost; test_world_ambience.gd holds every world to it. Under reduced motion each type keeps reduced_motion_keep of its count and nothing drifts.",
     "max_motes": 120,

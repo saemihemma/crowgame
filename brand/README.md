@@ -32,8 +32,10 @@ If two documents disagree, `BRAND_SYSTEM.md` wins.
 `level_registry.json`. The sky gradient, maths board, dialogue, HUD tint and FX
 colours all come from the active world.
 
-Still design-only: the HUD three-pod rebuild, the streak, the hero's scarf and
-animation set, and every art asset in [ASSET_MANIFEST.md](./ASSET_MANIFEST.md).
+Still design-only: the HUD three-pod rebuild, the streak, the hero's animation
+set, and every art asset in [ASSET_MANIFEST.md](./ASSET_MANIFEST.md). His scarf
+is live as a trail drawn by code (`godot/scripts/entities/crow_scarf.gd`), not
+yet as art, and without its hurt, streak and ability states.
 
 Verify the live side:
 

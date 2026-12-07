@@ -7,6 +7,7 @@
     "fps": "playback speed; ignored when frames == 1",
     "loop": "whether the animation repeats",
     "anim": "SpriteFrames animation name the entity plays",
+    "neck": "the crow sheets only: where his scarf is tied, one [x, y] per frame, in frame pixels from the frame's top-left with him facing right. The back of his neck, measured off the art -- it follows his head, which bobs 4px through the walk and sits 9px further forward in the flying pose. Re-measure when he is redrawn; test_crow_scarf.gd fails if a point is off the drawing.",
     "optional": "true for a slot the art has not landed in yet. Missing files are not a build failure for these; the caller falls back. See `fallback`.",
     "fallback": "sprite key to use while an optional slot is empty",
     "frameWidth / frameHeight / anchor": "per-asset override of the class. Requires a `why`.",
@@ -19,7 +20,8 @@
       "frames": 1,
       "fps": 0,
       "loop": false,
-      "anim": "idle"
+      "anim": "idle",
+      "neck": [[33, 32]]
     },
     "crow_walk": {
       "class": "character",
@@ -27,7 +29,8 @@
       "frames": 9,
       "fps": 10,
       "loop": true,
-      "anim": "walk"
+      "anim": "walk",
+      "neck": [[33, 32], [33, 32], [33, 31], [33, 29], [33, 33], [33, 32], [33, 31], [33, 29], [33, 31]]
     },
     "crow_jump": {
       "class": "character",
@@ -35,7 +38,8 @@
       "frames": 4,
       "fps": 8,
       "loop": false,
-      "anim": "jump"
+      "anim": "jump",
+      "neck": [[34, 25], [39, 31], [40, 27], [41, 28]]
     },
     "cockroach": {
       "class": "enemy",
