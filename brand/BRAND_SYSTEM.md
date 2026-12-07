@@ -483,9 +483,9 @@ Three pods on a 960×540 canvas:
 **Left pod — LIFE — at `(24, 24)`**
 - Three hearts, `28×28`, 8px gap, `hurt` `#FF4D4D`, `ink` outline.
 - Loss: heart shatters into 4 shards, **120ms hitstop**, screen-edge red
-  vignette pulse at 0.25 alpha for 200ms. `DopamineFX.damageFlash` currently
-  covers the *whole* screen at 0.3 — that is too much for six-year-olds. Make it
-  an **edge vignette**, not a full wash.
+  vignette pulse at 0.25 alpha for 200ms (`hurt_vignette` in
+  `fx_tuning.json`). It is an **edge vignette**, not a full wash: red over the
+  whole play area is too much for six-year-olds.
 - Gain: heart draws in with `Back.easeOut` over 260ms + soft chime.
 
 **Right pod — THE OWL RING — at `(936, 24)`, right-aligned**

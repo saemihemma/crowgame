@@ -31,3 +31,17 @@ func test_missing_key_returns_default() -> void:
 	assert_eq(c.ui("nope/missing", 42), 42, "missing path -> default")
 	assert_eq(c.fx("also/missing"), null, "missing path -> null when no default")
 	assert_true(c.get_value("UI_TUNING", "touch/gap", 0) != 0, "generic get_value resolves a real value")
+
+## BRAND 12 / gate B9: nothing that covers the screen may flash above 0.4 alpha,
+## and the hurt pulse is an edge vignette rather than a wash at all. Walked over
+## the whole file so a new `*_flash_alpha` cannot be added above the ceiling.
+func test_no_flash_is_brighter_than_the_brand_ceiling() -> void:
+	var fx := _load("res://data/tuning/fx_tuning.json")
+	var ceiling := float(fx["flash_alpha_ceiling"])
+	assert_true(ceiling <= 0.4, "the ceiling itself is the brand's 0.4 or under")
+	assert_true(fx.has("hurt_vignette"), "the hurt pulse is tuned as a vignette")
+	assert_true(float(fx["hurt_vignette"]["alpha"]) <= ceiling, "hurt vignette under the ceiling")
+	assert_true(not fx.has("hurt_flash_alpha"), "and the full-screen hurt wash is gone")
+	for key in fx.keys():
+		if String(key).ends_with("_flash_alpha"):
+			assert_true(float(fx[key]) <= ceiling, "%s under the ceiling" % key)

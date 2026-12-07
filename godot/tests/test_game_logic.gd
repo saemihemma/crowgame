@@ -565,3 +565,42 @@ func test_patrols_wait_through_a_stumble_and_walk_again_after_it() -> void:
 	for enemy in enemies:
 		assert_true(enemy.can_process(), "%s walks again when it ends" % enemy.name)
 	g.free()
+
+# ─── Hurt feedback ────────────────────────────────────────
+# A hit used to wash the whole play area red at 0.45 alpha, over the very thing
+# the child needs to see to recover. BRAND 8.2 asks for the screen's edges only.
+
+func _set_reduced_motion(on: bool) -> void:
+	var ui: Dictionary = DataManager.get_dict("UI_TUNING")
+	var a11y: Dictionary = ui.get("a11y", {})
+	ui["a11y"] = a11y
+	a11y["reduced_motion"] = on
+
+func test_a_hit_pulses_the_screen_edges_and_never_the_play_area() -> void:
+	var g := _make_game()
+	g.hurt_player()
+	assert_almost_eq(g._flash.color.a, 0.0, 0.0001, "nothing is painted over the play area")
+	var vignette: Panel = g._hurt_vignette
+	assert_true(vignette != null and vignette.visible, "the edge vignette is up")
+	assert_almost_eq(vignette.modulate.a, float(Config.fx("hurt_vignette/alpha")), 0.0001,
+		"at its tuned strength")
+	var box := vignette.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_true(box != null and not box.draw_center, "its middle is not drawn at all")
+	assert_eq(box.border_width_left, int(Config.fx("hurt_vignette/width_px")), "edge width from tuning")
+	assert_eq(vignette.mouse_filter, Control.MOUSE_FILTER_IGNORE, "and it takes no touch")
+	g.free()
+
+func test_a_hit_does_not_shake_the_camera_under_reduced_motion() -> void:
+	var was: bool = UiFx.reduced_motion()
+	_set_reduced_motion(false)
+	var g := _make_game()
+	g.hurt_player()
+	assert_true(g._shake_time > 0.0, "a hit shakes the camera")
+	g.free()
+	_set_reduced_motion(true)
+	g = _make_game()
+	g.hurt_player()
+	assert_almost_eq(g._shake_time, 0.0, 0.0001, "but not for a child who asked for no motion")
+	assert_true(g._hurt_vignette.modulate.a > 0.0, "who still gets the border pulse")
+	g.free()
+	_set_reduced_motion(was)

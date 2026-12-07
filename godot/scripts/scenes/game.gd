@@ -72,6 +72,8 @@ var _big_coins_in_level := 0
 var _shake_time := 0.0
 var _shake_strength := 0.0
 var _flash: ColorRect
+var _hurt_vignette: Panel
+var _vignette_tween: Tween
 ## Sky, ranges and valley floor, as one node this scene owns. Freed and rebuilt
 ## on every level load, so a door or a death replaces the picture behind the
 ## level instead of stacking another one on top of it.
@@ -570,10 +572,11 @@ func hurt_player() -> void:
 	EventBus.lives_changed.emit(lives)
 	EventBus.player_hurt.emit()
 	AudioManager.play_event("hurt")
-	_camera_shake(Config.fx("shake/duration", 0.15), Config.fx("shake/strength", 6.0))
-	var flash := ThemeManager.get_color_value("danger_flash")
-	flash.a = Config.fx("hurt_flash_alpha", 0.45)
-	_screen_flash(flash, Config.fx("hurt_flash_duration", 0.2))
+	# Gate B9: a child who asked for no motion gets no shake. The vignette is
+	# already the "border pulse" the brand asks a flash to become, so it stays.
+	if not UiFx.reduced_motion():
+		_camera_shake(Config.fx("shake/duration", 0.15), Config.fx("shake/strength", 6.0))
+	_pulse_hurt_vignette()
 	if lives <= 0:
 		player_die()
 	else:
@@ -749,6 +752,43 @@ func _setup_fx_layer() -> void:
 	_flash.anchor_bottom = 1.0
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_flash)
+	_hurt_vignette = _make_hurt_vignette()
+	layer.add_child(_hurt_vignette)
+
+## The hurt pulse: red at the screen's edges, fading to nothing a few tiles in.
+## A border-only stylebox, so the middle of the screen -- where the crow and the
+## thing that hit it are -- is not drawn over at all (BRAND 8.2: "an edge
+## vignette, not a full wash"). border_blend runs the border from its colour at
+## the outer edge to the transparent centre colour at the inner one.
+func _make_hurt_vignette() -> Panel:
+	var edge := ThemeManager.get_color_value("danger_flash")
+	var width := int(Config.fx("hurt_vignette/width_px", 48))
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.bg_color = Color(edge, 0.0)
+	box.border_color = edge
+	box.border_blend = true
+	box.set_border_width_all(width)
+	var panel := Panel.new()
+	panel.name = "HurtVignette"
+	panel.add_theme_stylebox_override("panel", box)
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.modulate.a = 0.0
+	panel.visible = false
+	return panel
+
+func _pulse_hurt_vignette() -> void:
+	if _hurt_vignette == null:
+		return
+	if _vignette_tween and _vignette_tween.is_valid():
+		_vignette_tween.kill()
+	_hurt_vignette.visible = true
+	_hurt_vignette.modulate.a = Config.fx("hurt_vignette/alpha", 0.25)
+	_vignette_tween = create_tween()
+	_vignette_tween.tween_property(_hurt_vignette, "modulate:a", 0.0,
+		Config.fx("hurt_vignette/duration", 0.2))
+	_vignette_tween.tween_callback(_hurt_vignette.hide)
 
 ## Public screen flash (used for damage, muzzle flash, etc).
 func flash_screen(color: Color, duration: float) -> void:

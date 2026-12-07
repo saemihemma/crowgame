@@ -7,7 +7,13 @@
     "duration": 0.15,
     "strength": 6.0
   },
-  "hurt_flash_duration": 0.2,
+  "_hurt_vignette_comment": "What a lost heart does to the screen (BRAND 8.2): a red pulse at the EDGES only, never over the play area the child needs to see to recover. alpha is its strength at the outer edge, fading to nothing width_px in; duration is how long it takes to go. flash_alpha_ceiling is BRAND 12 / gate B9's limit on anything that covers the whole screen; test_config holds every *_flash_alpha here under it.",
+  "hurt_vignette": {
+    "alpha": 0.25,
+    "duration": 0.2,
+    "width_px": 48
+  },
+  "flash_alpha_ceiling": 0.4,
   "muzzle_flash_duration": 0.05,
   "_death_comment": "The beat after a child loses the crow. HOW LONG it lasts is not here -- it is `death.hold_ms` in feature_flags.json, because the right length for a five-year-old is an open question rather than a tuned constant. These are the things that do not depend on the answer. The fade in and out are each a fifth of the total and the hold is the rest, derived rather than tuned, so the beat always adds up to what hold_ms says.",
   "death": {
@@ -51,7 +57,6 @@
     "duration": 0.6
   },
   "completion_burst_count": 3,
-  "hurt_flash_alpha": 0.45,
   "muzzle_flash_alpha": 0.25,
   "dust_alpha": 0.8,
   "laser_alpha": 0.8,
