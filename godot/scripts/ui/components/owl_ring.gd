@@ -108,7 +108,7 @@ func _build() -> void:
 	# Icon sits above centre; the count sits below it. Both are inside the ink
 	# disc, which is what pays for their contrast — a count parked on the bezel
 	# (where the first build put it) is legible against neither.
-	var icon_texture := _load_icon()
+	var icon_texture := load_icon()
 	if icon_texture != null:
 		_icon = TextureRect.new()
 		_icon.texture = icon_texture
@@ -135,7 +135,13 @@ func _build() -> void:
 	# progress belongs on the completion screen, where it is the subject.
 	_apply_theme()
 
-func _load_icon() -> Texture2D:
+## The owl glyph, for anything that shows one beside a count.
+##
+## Static because it reads nothing but constants, and because the two callers
+## outside this class used to get it with `OwlRing.new()._load_icon()`: a whole
+## Control built, never put in the tree and never freed, on every maths board
+## with an owl in its header and on every completion screen.
+static func load_icon() -> Texture2D:
 	if SpriteSheet.has_art(ICON_KEY):
 		return SpriteSheet.texture(ICON_KEY)
 	if not SpriteSheet.has_art(ICON_FALLBACK_KEY):

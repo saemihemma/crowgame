@@ -145,6 +145,62 @@ func test_the_locked_door_card_fits_the_tightest_viewport() -> void:
 	layer.queue_free()
 
 
+## The completion screen is the biggest moment in the game and, until it had a
+## script of its own, the one full-screen surface no test had ever mounted: a
+## 62px title, two medals and two Gate-B3 rows is 500 of the 540 a 16:9 display
+## leaves.
+func test_the_completion_screen_fits_the_tightest_viewport() -> void:
+	var host := Node.new()
+	Engine.get_main_loop().root.add_child(host)
+	var screen := CompletionScreen.present(host, 110)
+	var fitters: Array = _fitters(screen, [])
+	assert_true(fitters.size() == 1,
+		"the celebration mounts through exactly one FitBox (got %d)" % fitters.size())
+	for viewport in VIEWPORTS:
+		var result := _worst_overflow(screen, viewport["size"])
+		assert_true(float(result["overflow"]) == 0.0,
+			"[completion @ %s] the celebration overflows by %.0fpx (%s)"
+				% [str(viewport["size"]), float(result["overflow"]), result["where"]])
+	host.queue_free()
+
+
+## The bursts sit over the medals on every screen, not only the base one.
+##
+## They were placed at 330, 480 and 630 across and 160 down: right on a 960x540
+## viewport and nowhere else, since `expand` makes a wider or a taller one and
+## the column they decorate is centred in it.
+func test_the_completion_bursts_are_centred_on_the_screen() -> void:
+	var base := CompletionScreen.burst_positions(Vector2(960, 540))
+	assert_eq(base, [Vector2(330, 160), Vector2(480, 160), Vector2(630, 160)] as Array[Vector2],
+		"at 960x540 they are exactly where they have always been")
+	for viewport in VIEWPORTS:
+		var view: Vector2 = viewport["size"]
+		var spots := CompletionScreen.burst_positions(view)
+		var mean := Vector2.ZERO
+		for spot in spots:
+			mean += spot / float(spots.size())
+		assert_almost_eq(mean.x, view.x * 0.5, 0.01,
+			"[%s] the row of bursts is centred across the screen" % viewport["name"])
+		assert_almost_eq(view.y * 0.5 - mean.y, 540.0 * 0.5 - 160.0, 0.01,
+			"[%s] and as far above the middle as it is at 540 tall" % viewport["name"])
+
+
+## Showing an owl beside a number must not cost a node.
+##
+## `OwlRing.new()._load_icon()` built a Control to call one method on it and
+## dropped it: not in the tree, not freed, one per maths board with an owl in
+## its header and one per completion screen, for the life of the session.
+func test_showing_the_owl_icon_leaves_no_orphan_node() -> void:
+	var before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	assert_true(OwlRing.load_icon() != null, "the owl icon loads without an OwlRing")
+	var host := Node.new()
+	Engine.get_main_loop().root.add_child(host)
+	CompletionScreen.present(host, 3)
+	host.free()
+	assert_eq(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), before,
+		"and neither it nor a whole completion screen leaves a node behind")
+
+
 ## And prove the arithmetic itself, at sizes the project does not ship - the same
 ## reason SpriteSheet.compute_anchor_offset is tested apart from the registry. A
 ## fitter that returned 1.0 for everything would pass every assertion above on a

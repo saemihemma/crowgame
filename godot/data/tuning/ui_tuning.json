@@ -53,6 +53,21 @@
     "prompt_offset_y": -96,
     "prompt_width": 96
   },
+  "completion": {
+    "_comment": "The run-complete celebration (ui/completion_screen.gd). layer is its CanvasLayer index, above the HUD. scrim_alpha is the ink wash over the backdrop. burst_spacing is the gap between the celebration bursts and burst_rise how far above the middle of the screen they go, both measured from the centre so they stay over the medals on any screen; the first fires burst_first_delay seconds in and the rest burst_interval apart. How many and how big is fx_tuning.json (completion_burst_count, burst/completion).",
+    "layer": 15,
+    "scrim_alpha": 0.35,
+    "column_gap": 18,
+    "title_font_size": 62,
+    "title_shadow_x": 4,
+    "title_shadow_y": 5,
+    "medal_gap": 22,
+    "button_min_w": 320,
+    "burst_first_delay": 0.3,
+    "burst_interval": 0.3,
+    "burst_spacing": 150,
+    "burst_rise": 110
+  },
   "menu": {
     "button_min_w": 280,
     "button_min_h": 72,

@@ -380,7 +380,7 @@ func _build_ui(opts: Dictionary) -> void:
 		var head := HBoxContainer.new()
 		head.alignment = BoxContainer.ALIGNMENT_CENTER
 		head.add_theme_constant_override("separation", 12)
-		var icon_texture := OwlRing.new()._load_icon()
+		var icon_texture := OwlRing.load_icon()
 		if icon_texture != null:
 			var icon := TextureRect.new()
 			icon.texture = icon_texture
