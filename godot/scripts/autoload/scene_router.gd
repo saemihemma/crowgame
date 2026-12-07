@@ -10,9 +10,10 @@ extends Node
 ## for everything else: a node that is added and THEN placed, which is how every
 ## container lays out its children, is drawn sliding in from the corner of the
 ## screen for a tick, and anything tweened per frame picks up a tick of lag.
-## So the root opts out, once, here, and the one thing that moves on the physics
-## tick -- a level's World, in game.gd -- opts back in. A new menu or overlay is
-## therefore never interpolated by accident.
+## So the root opts out, once, here, and the few bodies that move on the physics
+## tick -- the crow and the patrols, each in its own _init -- opt back in. Not
+## their container: a level's World also holds coins, owls, bursts and whatever
+## is added next, and none of that should be interpolated by accident either.
 func _ready() -> void:
 	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 

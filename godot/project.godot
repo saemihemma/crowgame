@@ -77,8 +77,9 @@ texture={
 ; on the renderer draws each node between its last two ticks instead. The cost
 ; is up to one tick (16 ms) of visual latency, and one rule: anything TELEPORTED
 ; calls reset_physics_interpolation() afterwards, or the move is drawn as a
-; streak (game.gd does on level load and on respawn). Only a level's World is
-; interpolated: the root opts every other node out (scene_router.gd).
+; streak (game.gd does on level load and on respawn). Only the bodies that walk
+; on the tick are interpolated, each by asking (player.gd, enemy.gd): the root
+; opts every other node out (scene_router.gd).
 common/physics_interpolation=true
 2d/default_gravity=800.0
 

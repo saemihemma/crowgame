@@ -290,27 +290,69 @@ func test_two_level_swaps_leave_one_backdrop() -> void:
 	LevelManager.set_current_level(was_level)
 	ThemeManager.set_theme(was_theme)
 
-## The camera ticks with the crow, and the level's world is what gets drawn
-## between ticks.
+## The camera ticks with the crow, and what walks on the tick is what gets drawn
+## between ticks. Nothing else.
 ##
 ## The crow moves in _physics_process. A camera left on the idle callback smooths
 ## per rendered frame against a target that only moves per tick, which measured
 ## as +/-1.5 px of the crow against the screen on every frame at 120 Hz. The
-## world opting in is the other half of project.godot's physics_interpolation:
-## the root opts out, so a World that forgot to opt in would silently be back to
+## bodies opting in is the other half of project.godot's physics_interpolation:
+## the root opts out, so a crow that forgot to ask would silently be back to
 ## stepping at 60.
-func test_the_camera_and_the_world_move_on_the_physics_tick() -> void:
-	var g := _make_game()
+##
+## And only the bodies. The World they stand in is a container, and a container
+## that opted in would opt in every coin, owl, burst and pop-up put into it
+## afterwards: anything animated per frame under an interpolated parent is drawn
+## a tick late, and anything added and then placed is drawn flying in from the
+## level's corner.
+##
+## On level_07, the first level with a patrol in it.
+func test_the_camera_and_the_walking_bodies_move_on_the_physics_tick() -> void:
+	var was_level: String = LevelManager.get_current_level_key()
+	var was_theme: String = ThemeManager.get_theme_id()
+	var g := _make_game_in("level_07")
 	var camera: Camera2D = g._camera
 	assert_eq(camera.process_callback, Camera2D.CAMERA2D_PROCESS_PHYSICS,
 		"the camera follows on the tick the crow moves on")
-	assert_eq(g._world.physics_interpolation_mode, Node.PHYSICS_INTERPOLATION_MODE_ON,
-		"the level's world is drawn between ticks")
 	assert_true(g.get_player().is_physics_interpolated(),
-		"so the crow is")
+		"the crow is drawn between ticks")
+	assert_true(camera.is_physics_interpolated(),
+		"and so is the camera riding on it")
+	var patrols := 0
+	for child in g._world.get_children():
+		if child.is_in_group("enemy"):
+			patrols += 1
+			assert_true(child.is_physics_interpolated(), "%s is drawn between ticks" % child.name)
+		elif child != g.get_player():
+			assert_true(not child.is_physics_interpolated(),
+				"%s does not walk on the tick, so it is drawn as set" % child.name)
+	assert_true(patrols > 0, "level_07 has a patrol to check (got %d)" % patrols)
+	assert_true(not g._world.is_physics_interpolated(),
+		"the World itself does not opt in for whatever is added to it next")
 	assert_true(not g.get_node("Backdrop").is_physics_interpolated(),
 		"and the backdrop, which the camera scrolls per frame, is not")
 	g.free()
+	LevelManager.set_current_level(was_level)
+	ThemeManager.set_theme(was_theme)
+
+## A laser beam is stepped on the tick, never drawn between ticks, even under a
+## parent that is. Its trail is in world coordinates, and under an interpolated
+## emitter the particles already in the air shudder with the beam: half a tick
+## of its travel, back and forth, on every frame of a 120 Hz screen (measured on
+## rendered frames; projectile.gd::_init has the mechanism).
+func test_a_laser_beam_is_never_drawn_between_ticks() -> void:
+	var parent := Node2D.new()
+	parent.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	Engine.get_main_loop().root.add_child(parent)
+	var shot: Node = load("res://scenes/Projectile.tscn").instantiate()
+	shot.setup(1, 400.0)
+	parent.add_child(shot)
+	assert_true(parent.is_physics_interpolated(), "the parent is interpolated")
+	assert_true(not shot.is_physics_interpolated(), "the beam is not")
+	var trails := shot.find_children("*", "GPUParticles2D", true, false)
+	assert_eq(trails.size(), 1, "it has its one trail")
+	assert_true(not (trails[0] as Node).is_physics_interpolated(), "and neither is the trail")
+	parent.free()
 
 # ─── While a board or a lesson is up, the world waits ───────────────
 # A question is not a place a child can be hurt. The board used to freeze only

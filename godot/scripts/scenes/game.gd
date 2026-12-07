@@ -167,10 +167,11 @@ func _load_level(key: String) -> void:
 
 	_world = Node2D.new()
 	_world.name = "World"
-	# The one subtree that is drawn between physics ticks: everything in it that
-	# moves (crow, patrols, shots, the camera on the crow) moves in
-	# _physics_process. The root opts everything else out (scene_router.gd).
-	_world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	# NOT interpolated as a whole, on purpose. The bodies in it that walk on the
+	# physics tick ask for it themselves (player.gd, enemy.gd, and the camera
+	# rides on the crow); everything else a level holds either stands still or
+	# is animated per rendered frame, and is drawn as set. A container that
+	# opted in would opt in whatever is added to it next.
 	add_child(_world)
 	_parsed = LevelLoader.build(_world, level)
 	_paint_underfill()
@@ -202,7 +203,8 @@ func _load_level(key: String) -> void:
 	_refresh_holds()
 	_setup_camera()
 	# Everything in the level was just PLACED, not moved there. Without this the
-	# first tick of a level draws each node on its way in from the origin.
+	# first tick of a level draws each interpolated body on its way in from the
+	# origin.
 	_world.reset_physics_interpolation()
 	# ONE TRACK PER WORLD, from the theme, with the level able to override it.
 	#

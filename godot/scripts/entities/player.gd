@@ -52,6 +52,14 @@ var _step_travel := 0.0
 @onready var _sprite: AnimatedSprite2D = $Sprite
 @onready var _body: CollisionShape2D = $CollisionShape2D
 
+## DRAWN BETWEEN PHYSICS TICKS, and it has to ask: the root opts every node out
+## (scene_router.gd) and nothing above the crow opts back in. The camera is a
+## child of the crow and inherits this. In _init rather than _ready so the node
+## enters the tree already interpolated, which is when the engine resets it; a
+## body that turned it on later would be drawn arriving from the origin.
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+
 func _ready() -> void:
 	add_to_group("player")
 	add_child(CrowScarf.new())  # his scarlet scarf (BRAND 2.3); draws only, touches nothing

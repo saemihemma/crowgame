@@ -46,9 +46,6 @@ func setup_from_spawn(s: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("npc")
-	# An owl never moves on the physics tick: its bob, its chain and its flight
-	# away are all animated per rendered frame, so they are drawn as set.
-	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	definition = _lookup_definition(npc_id)
 	display_name = String(definition.get("name", "NPC"))
 	reward_amount = int(definition.get("behaviorConfig", {}).get("rewardAmount", 1))

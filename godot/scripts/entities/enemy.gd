@@ -23,6 +23,10 @@ func setup_from_spawn(s: Dictionary) -> void:
 	position = Vector2(s["x"] + s["width"] * 0.5, s["y"] + s["height"])
 	enemy_id = String(s.get("props", {}).get("enemy_id", enemy_id))
 
+## Drawn between physics ticks, like the crow (player.gd::_init has the story).
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+
 func _ready() -> void:
 	add_to_group("enemy")
 	# The body walks on the physics tick; the sprite's pop is a per-frame tween.
