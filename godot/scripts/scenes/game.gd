@@ -456,8 +456,12 @@ func _toggle_pause() -> void:
 	_pause_overlay.tree_exited.connect(func():
 		_set_touch_visible(true)
 		AudioManager.play_event("pause_close")
-		# Not simply "off": a beat or a board can still be up under the card.
-		AudioManager.duck_music(_overlay_up() or _in_beat))
+		# Not simply "off": a beat or a lesson can still be up under the card.
+		# But only while the level is still here to end them: the card's Quit
+		# swaps the scene with the card on it, so the card leaves the tree
+		# AFTER _exit_tree has handed the track back, and a beat that will now
+		# never finish must not turn the menu's music down behind it.
+		AudioManager.duck_music(is_inside_tree() and (_overlay_up() or _in_beat)))
 	add_child(_pause_overlay)
 	AudioManager.play_event("pause_open")
 	AudioManager.duck_music(true)

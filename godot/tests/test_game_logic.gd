@@ -667,6 +667,41 @@ func test_the_music_sits_back_for_the_last_heart_and_leaving_lifts_it() -> void:
 	g.free()
 	assert_true(not AudioManager._ducked, "a level that is left does not leave the music ducked")
 
+## Out through the pause card, as Pause._quit does it: unpause, then the scene
+## is swapped with the card still on it. The card leaves the tree AFTER the
+## level has handed the track back, and what it finds under itself -- a beat
+## that will now never finish, a lesson that will never close -- must not turn
+## the music down again for the menu.
+func _quit_through_the_pause_card(g: Node2D) -> void:
+	g._toggle_pause()
+	Engine.get_main_loop().paused = false
+	g.free()
+
+func test_quitting_from_the_pause_card_mid_beat_does_not_leave_the_music_ducked() -> void:
+	var g := _make_game()
+	g.hurt_player()
+	assert_true(AudioManager._ducked, "ducked under the stumble beat")
+	_quit_through_the_pause_card(g)
+	assert_true(not AudioManager._ducked, "the menu gets its music at full")
+
+func test_quitting_from_the_pause_card_over_a_lesson_does_not_leave_the_music_ducked() -> void:
+	var g := _make_game()
+	_open_lesson(g)
+	assert_true(AudioManager._ducked, "ducked under the lesson")
+	_quit_through_the_pause_card(g)
+	assert_true(not AudioManager._ducked, "the menu gets its music at full")
+
+func test_closing_the_pause_card_mid_beat_keeps_the_music_back() -> void:
+	var g := _make_game()
+	g.hurt_player()
+	g._toggle_pause()
+	Engine.get_main_loop().paused = false
+	g._pause_overlay.free()
+	assert_true(AudioManager._ducked, "the beat is still playing under where the card was")
+	_death_beat_of(g).finished.emit()
+	assert_true(not AudioManager._ducked, "and the beat ending lifts it")
+	g.free()
+
 func test_the_crow_holds_its_pose_for_the_beat() -> void:
 	var g := _make_game()
 	var sprite: AnimatedSprite2D = g.get_player().get_node("Sprite")
