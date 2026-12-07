@@ -4,5 +4,11 @@
   "laser_cooldown_ms": 1000,
   "knockback_force": 200,
   "invulnerability_ms": 1500,
-  "damage_flash_duration": 200
+  "damage_flash_duration": 200,
+  "_hazard": "A spike zone. spike_tip_px and spike_base_px are how tall and how wide each drawn tooth is; the hurt area is the row of teeth and nothing else, shrunk by hurt_inset_px at the top and at both ends so the very tips and the outer slopes are forgiven. Raise hurt_inset_px to make spikes more lenient; it never shrinks the hurt area below half the teeth.",
+  "hazard": {
+    "spike_tip_px": 16,
+    "spike_base_px": 16,
+    "hurt_inset_px": 4
+  }
 }

@@ -177,3 +177,37 @@ func test_the_crow_fits_through_a_one_tile_hole() -> void:
 	# thinner than half a tile would slip off edges it visibly stands on.
 	assert_true(box.x > tile * 0.5,
 		"but wide enough to stand on a ledge (%.0fpx against a %.0fpx tile)" % [box.x, tile])
+
+## And the same law for the thing that hurts. A spike zone is authored as a box
+## in the level, the spikes are drawn as a row of teeth along its bottom, and
+## the hurt area used to be the whole box: every shipped zone is 32px tall with
+## 16px of spikes in it, so the upper half was thin air that cost a heart and a
+## walk back from the level start. A child who cleared the spikes they could see
+## was hurt by the ones they could not.
+const HAZARD_SCENE := preload("res://scenes/Hazard.tscn")
+## Every size a shipped level uses, and one that is not a whole number of teeth.
+const HAZARD_ZONES: Array[Vector2] = [Vector2(64, 32), Vector2(96, 32), Vector2(40, 48)]
+
+func test_a_hazard_never_hurts_outside_its_spikes() -> void:
+	for zone in HAZARD_ZONES:
+		var hazard: Area2D = HAZARD_SCENE.instantiate()
+		Engine.get_main_loop().root.add_child(hazard)
+		hazard.configure(zone.x, zone.y)
+		var drawn := _bounds_of(hazard.get_node("Spikes").polygon)
+		var shape_node: CollisionShape2D = hazard.get_node("CollisionShape2D")
+		var size: Vector2 = (shape_node.shape as RectangleShape2D).size
+		var hurt := Rect2(shape_node.position - size * 0.5, size)
+		assert_true(hurt.size.x > 0.0 and hurt.size.y > 0.0, "%s: the spikes still hurt" % str(zone))
+		assert_true(drawn.encloses(hurt),
+			"%s: hurts at %s but the spikes are only drawn at %s" % [str(zone), str(hurt), str(drawn)])
+		assert_true(hurt.position.y > drawn.position.y,
+			"%s: the very tips are forgiven, so a near miss is a miss" % str(zone))
+		assert_almost_eq(hurt.end.y, zone.y, 0.001,
+			"%s: and it reaches the floor, so walking into them is still a hit" % str(zone))
+		hazard.free()
+
+func _bounds_of(points: PackedVector2Array) -> Rect2:
+	var box := Rect2(points[0], Vector2.ZERO)
+	for point in points:
+		box = box.expand(point)
+	return box
