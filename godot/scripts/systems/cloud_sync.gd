@@ -88,6 +88,7 @@ func _ready() -> void:
 	EventBus.math_challenge_complete.connect(_on_challenge_complete)
 	EventBus.level_owls.connect(_on_level_started)
 	EventBus.level_complete.connect(_on_level_ended)
+	EventBus.level_exited.connect(_on_level_exited)
 	await _refresh_session()
 	# A relaunch with a child already logged in: ProfileSession.resume() ran
 	# before the server had said whether this device is enrolled, so its bind was
@@ -105,10 +106,30 @@ func _on_level_started(_owls: int) -> void:
 	_playing = true
 	_since_ping = 0.0
 	_earn_ping()
+	_update_processing()
 
 func _on_level_ended(_payload: Dictionary) -> void:
 	_playing = false
 	_earn_ping()
+	_update_processing()
+
+## The level scene went away without being finished: the pause menu's quit, or
+## the completion screen closing long after level_complete. No ping of its own
+## -- leaving is not an interval of play -- but the clock has to stop, or the
+## menu and the map would be counted as time in a level.
+func _on_level_exited() -> void:
+	_playing = false
+	_update_processing()
+
+## _process drives two clocks, and it has to run while EITHER has work.
+##
+## It used to be switched on only by an upload becoming pending and switched off
+## by every upload, so the ping clock ran for the twenty seconds after a level
+## start or an answer and then froze. Ten minutes of running, jumping and coins
+## without meeting an owl produced the one level-start ping: exactly the play
+## the pings exist to count.
+func _update_processing() -> void:
+	set_process(_playing or _dirty)
 
 ## One interval of play. Coalesced rather than sent immediately: pings ride along
 ## with the next save flush, so ordinary play makes no extra requests at all.
@@ -283,7 +304,7 @@ func unbind() -> void:
 	_bound_user = ""
 	_dirty = false
 	_pending_pings = 0
-	set_process(false)
+	_update_processing()
 
 ## Is `username` both the child this is bound to and the child who is active?
 ## Asked after every await, before anything in the answer is used.
@@ -377,7 +398,7 @@ func flush_now() -> void:
 	var user := _bound_user
 	_in_flight = true
 	_dirty = false
-	set_process(false)
+	_update_processing()
 
 	var save_data: Dictionary = SaveManager.get_data()
 	# The pending queue is keyed by the DEVICE-LOCAL childId, which is what the

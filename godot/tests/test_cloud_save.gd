@@ -92,6 +92,8 @@ func _switch_to(username: String) -> void:
 
 func _cloud_cleanup() -> void:
 	CloudSync._transport = Callable()
+	CloudSync._playing = false
+	CloudSync._since_ping = 0.0
 	CloudSync.unbind()
 	CloudSync._enrolled = false
 	CloudSync._in_flight = false
@@ -271,3 +273,78 @@ func test_coins_picked_up_this_run_are_added_to_an_adopted_purse() -> void:
 	assert_eq(_saved("coins"), 54, "the next coin adds to the adopted purse instead of reverting it")
 	game.free()
 	_cloud_cleanup()
+
+
+# ── the play-ping clock ─────────────────────────────────────────────────────
+#
+# A ping is the only evidence that a child was playing without doing maths.
+# The engine only calls _process on a node that is processing, so these drive
+# the clock the same way: a second at a time, and only while it is switched on.
+
+var _pings_sent := 0
+
+## A server that takes everything, and counts the pings it is handed.
+func _everything_is_accepted(_method: int, path: String, body: Variant) -> Dictionary:
+	if path == "/play/pings" and body is Dictionary:
+		_pings_sent += int((body as Dictionary).get("count", 0))
+	return {"ok": true, "code": 200, "json": {"outcome": "accepted", "appliedAttemptIds": []}}
+
+func _in_a_level() -> void:
+	await _two_children()
+	_pings_sent = 0
+	CloudSync._transport = _everything_is_accepted
+	CloudSync._on_level_started(1)
+
+func _play_for(seconds: float) -> void:
+	var elapsed := 0.0
+	while elapsed < seconds:
+		if CloudSync.is_processing():
+			CloudSync._process(1.0)
+		elapsed += 1.0
+
+func _pings_earned() -> int:
+	return _pings_sent + CloudSync._pending_pings
+
+func test_a_level_start_is_a_ping() -> void:
+	await _in_a_level()
+	assert_eq(_pings_earned(), 1, "a session shorter than one interval still exists")
+	_cloud_cleanup()
+
+func test_play_without_maths_keeps_earning_pings() -> void:
+	# Ten minutes of running, jumping and coins, and not one owl. Nothing marks
+	# the save dirty in all that time except the pings themselves.
+	await _in_a_level()
+	var intervals := 5
+	_play_for(CloudSync.PING_INTERVAL * intervals)
+	assert_eq(_pings_earned(), 1 + intervals, "one ping at the start and one per interval of play")
+	assert_true(_pings_sent >= intervals, "and they reached the server along the way")
+	_cloud_cleanup()
+
+func test_no_ping_is_earned_after_the_level_is_left() -> void:
+	# Out through the pause menu or the completion screen: level_complete never
+	# fires on the first and has long since fired on the second.
+	await _in_a_level()
+	CloudSync._on_level_exited()
+	_play_for(CloudSync.PING_INTERVAL * 3)
+	assert_eq(_pings_earned(), 1, "time on the menu is not time in a level")
+	assert_true(not CloudSync.is_processing(), "and with nothing to send the clock is off")
+	_cloud_cleanup()
+
+func test_a_finished_level_stops_the_clock_until_the_next_one() -> void:
+	await _in_a_level()
+	CloudSync._on_level_ended({})
+	var after_finish := _pings_earned()
+	_play_for(CloudSync.PING_INTERVAL * 3)
+	assert_eq(_pings_earned(), after_finish, "no interval is counted on the completion screen")
+	_cloud_cleanup()
+
+func test_leaving_a_level_is_announced_however_it_is_left() -> void:
+	var heard := [0]
+	var on_exit := func() -> void: heard[0] += 1
+	EventBus.level_exited.connect(on_exit)
+	var game: Node2D = GAME_SCENE.instantiate()
+	game.level_key = "level_01"
+	Engine.get_main_loop().root.add_child(game)
+	game.free()
+	assert_eq(heard[0], 1, "the level scene going away is the announcement")
+	EventBus.level_exited.disconnect(on_exit)

@@ -46,6 +46,10 @@ signal door_refused(still_needed: int)
 ## have to travel together.
 signal streak_changed(streak: int, paused: bool)
 signal level_complete(payload: Dictionary)
+## The level scene has gone away, by ANY route: a door, a death reload, the
+## pause menu's quit, the completion screen. level_complete only covers the
+## first of those, and "is a child in a level right now" needs all of them.
+signal level_exited()
 signal save_game()
 
 # XP / Leveling

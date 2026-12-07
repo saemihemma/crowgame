@@ -352,6 +352,10 @@ func _physics_process(delta: float) -> void:
 	_check_pit_death()
 	_update_shake(delta)
 
+## However the level is left. See EventBus.level_exited.
+func _exit_tree() -> void:
+	EventBus.level_exited.emit()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and not is_math_challenge_active():
 		_toggle_pause()
