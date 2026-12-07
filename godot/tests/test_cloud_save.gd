@@ -205,3 +205,69 @@ func test_an_upload_still_adopts_for_the_child_who_sent_it() -> void:
 	await CloudSync.flush_now()
 	assert_eq(int(SaveManager.get_data().get("coins", 0)), 41, "the authoritative save is adopted for the same child")
 	_cloud_cleanup()
+
+
+# ── copies of the save held elsewhere ───────────────────────────────────────
+#
+# The save can be replaced under a running game: another profile's is loaded,
+# or the cloud's is adopted. Whoever keeps a number out of it has to take the
+# new one, or their next write puts the old one back.
+
+const GAME_SCENE := preload("res://scenes/Game.tscn")
+
+func _saved(key: String) -> int:
+	return int(SaveManager.get_data().get(key, 0))
+
+func test_replacing_the_save_is_announced_for_a_profile_switch_too() -> void:
+	await _two_children()
+	var heard := [0]
+	var on_replaced := func() -> void: heard[0] += 1
+	EventBus.save_adopted.connect(on_replaced)
+	_switch_to(CHILD_B)
+	assert_eq(heard[0], 1, "loading another profile's save announces the replacement")
+	SaveManager.adopt_remote_save({"version": SaveManager.get_save_version(), "coins": 2})
+	assert_eq(heard[0], 2, "and so does adopting a cloud save, as before")
+	EventBus.save_adopted.disconnect(on_replaced)
+	_cloud_cleanup()
+
+func test_xp_does_not_follow_the_tablet_to_the_next_child() -> void:
+	await _two_children()
+	LevelingManager.add_xp(2)
+	assert_eq(_saved("xp"), 2, "A earned 2")
+	_switch_to(CHILD_B)
+	LevelingManager.add_xp(1)
+	assert_eq(_saved("xp"), 1, "B's first point is B's only point")
+	_switch_to(CHILD_A)
+	LevelingManager.add_xp(0)
+	assert_eq(_saved("xp"), 2, "and A still has their own")
+	_cloud_cleanup()
+
+func test_xp_continues_from_an_adopted_save() -> void:
+	await _two_children()
+	LevelingManager.add_xp(2)
+	SaveManager.adopt_remote_save({
+		"version": SaveManager.get_save_version(), "coins": 0, "xp": 9, "playerLevel": 2,
+	})
+	LevelingManager.add_xp(1)
+	assert_eq(_saved("xp"), 10, "the next point is added to the adopted total")
+	assert_eq(_saved("playerLevel"), 2, "at the adopted level")
+	_cloud_cleanup()
+
+func test_coins_picked_up_this_run_are_added_to_an_adopted_purse() -> void:
+	# Mid-level: the level-start purse was 0 and three coins have been picked up
+	# when the cloud's save, with 50 in it, replaces the local one.
+	await _two_children()
+	var game: Node2D = GAME_SCENE.instantiate()
+	game.level_key = "level_01"
+	Engine.get_main_loop().root.add_child(game)
+	for i in 3:
+		game.award_enemy_coins(1)
+	assert_eq(_saved("coins"), 3, "three coins in the local save")
+	SaveManager.adopt_remote_save({"version": SaveManager.get_save_version(), "coins": 50})
+	assert_eq(game.coins_at_level_start, 50, "the run now starts from the adopted purse")
+	assert_eq(game.coin_count, 53, "and keeps what this run picked up")
+	assert_eq(_saved("coins"), 53, "which is what the save says too")
+	game.award_enemy_coins(1)
+	assert_eq(_saved("coins"), 54, "the next coin adds to the adopted purse instead of reverting it")
+	game.free()
+	_cloud_cleanup()

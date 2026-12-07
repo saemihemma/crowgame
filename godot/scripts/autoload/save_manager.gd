@@ -70,6 +70,9 @@ func migrate_save(parsed: Dictionary) -> Dictionary:
 func switch_profile() -> void:
 	_data = _create_default_save()
 	load_save()
+	# The same announcement a cloud adoption makes: a different save is live now,
+	# and whoever cached a number out of the previous one has to let go of it.
+	EventBus.save_adopted.emit()
 
 func clear() -> void:
 	Persistence.remove_item(_get_save_key())

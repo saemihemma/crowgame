@@ -81,6 +81,8 @@ var _backdrop: LevelBackdrop
 ## GUI layer, so an overlay's scrim does NOT stop a thumb from reaching the pads
 ## underneath it - a child could jump and fire mid-question.
 var _touch: CanvasLayer
+## Kept so the purse can be rebased on it directly (see _on_save_replaced).
+var _hud: CanvasLayer
 
 func _ready() -> void:
 	coin_count = int(SaveManager.get_data().get("coins", 0))
@@ -90,7 +92,9 @@ func _ready() -> void:
 	# Per attempt, not per problem: a miss has to dim the flame the moment it
 	# happens, and a retry that lands has to relight it.
 	EventBus.math_answer_submitted.connect(_on_answer_submitted)
-	add_child(HUD_SCENE.instantiate())
+	_hud = HUD_SCENE.instantiate()
+	add_child(_hud)
+	EventBus.save_adopted.connect(_on_save_replaced)
 	_touch = TOUCH_SCENE.instantiate()
 	add_child(_touch)
 	var key := level_key
@@ -404,6 +408,23 @@ func _toggle_pause() -> void:
 	AudioManager.play_event("pause_open")
 	AudioManager.duck_music(true)
 	get_tree().paused = true
+
+## The save was replaced under this level -- in practice a cloud save adopted
+## mid-run, when a sync is answered "another device is ahead".
+##
+## coin_count is this scene's own running copy of the purse, and every pickup
+## writes it into the save. Left alone, the next coin put the purse from BEFORE
+## the adoption back over the adopted one. So the run is rebased: it now starts
+## from the adopted purse, and keeps what was picked up since the level began.
+func _on_save_replaced() -> void:
+	var picked_this_run := maxi(0, coin_count - coins_at_level_start)
+	coins_at_level_start = int(SaveManager.get_data().get("coins", 0))
+	coin_count = coins_at_level_start + picked_this_run
+	# Told directly and first: the jump in the number is not a pickup, and must
+	# not be celebrated as one that crossed a milestone.
+	if _hud != null:
+		_hud.rebase_coins(coin_count)
+	EventBus.coins_changed.emit(coin_count)
 
 func award_enemy_coins(amount: int) -> void:
 	coin_count += amount

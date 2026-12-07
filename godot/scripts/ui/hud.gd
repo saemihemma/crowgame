@@ -158,6 +158,12 @@ func _on_ability_revoked(payload: Dictionary) -> void:
 		_ability_chips[id].queue_free()
 		_ability_chips.erase(id)
 
+## The purse was replaced rather than added to (Game._on_save_replaced). Take
+## the new count as where the child already is, so the coins_changed that
+## follows is not read as a pickup crossing a milestone.
+func rebase_coins(coins: int) -> void:
+	_coins = coins
+
 ## The chip renders its own count; the HUD only owns the milestone celebration.
 func _on_coins_changed(c: int) -> void:
 	var crossed_milestone := c > _coins and (Config.ui("hud/coin_milestones", [10, 25, 50, 100]) as Array).has(c)

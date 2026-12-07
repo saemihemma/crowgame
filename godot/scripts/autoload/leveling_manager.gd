@@ -9,13 +9,23 @@ var _player_level := 1
 
 func _ready() -> void:
 	init(DataManager.get_dict("LEVELING"))
+	EventBus.math_challenge_complete.connect(_on_math_complete)
+	EventBus.save_adopted.connect(reload_from_save)
 
 func init(config: Dictionary) -> void:
 	_config = config
+	reload_from_save()
+
+## Take XP and level from whichever save is live.
+##
+## They were read once, at boot, and add_xp writes the cached pair into the
+## ACTIVE save -- so after a profile switch the next child's first point was
+## added to the previous child's total, and after a cloud adoption the adopted
+## total was overwritten by the one from before it.
+func reload_from_save() -> void:
 	var save := SaveManager.get_data()
 	_xp = int(save.get("xp", 0))
 	_player_level = int(save.get("playerLevel", 1))
-	EventBus.math_challenge_complete.connect(_on_math_complete)
 
 
 func get_xp_for_current_level() -> int:

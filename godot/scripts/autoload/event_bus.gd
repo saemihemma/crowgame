@@ -56,6 +56,10 @@ signal level_up(payload: Dictionary)
 signal npc_interact(payload: Dictionary)
 signal dialog_advance(payload: Dictionary)
 
-## Emitted when a save from the cloud replaced local state, so UI showing coins,
-## levels or progress can refresh instead of displaying stale numbers.
+## THE SAVE UNDER THE GAME WAS REPLACED: a cloud save was adopted, or another
+## profile's save was loaded (SaveManager.adopt_remote_save / switch_profile).
+##
+## Anything that keeps its own copy of a number from the save has to listen to
+## this and take the new one. A copy that does not is not merely out of date on
+## screen: its next write puts the old value back over the new save.
 signal save_adopted()
