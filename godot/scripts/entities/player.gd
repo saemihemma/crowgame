@@ -30,7 +30,6 @@ const PROJECTILE_SCENE := preload("res://scenes/Projectile.tscn")
 var _tuning: Dictionary = {}
 var _state: Dictionary = PlayerMotion.new_state()
 var _facing := 1
-var _was_jumping := false
 var _shoot_cooldown := 0.0
 var _laser_speed := 400.0
 var _laser_cooldown := 1.0
@@ -215,7 +214,12 @@ func _physics_process(delta: float) -> void:
 		_update_animation()
 		_update_shape(delta)
 		return
-	PlayerMotion.compute_velocity(_state, input, was_on_floor, _tuning, delta)
+	# The model says when a jump starts; nothing else can. Waiting for
+	# `is_jumping` to rise missed every jump from the ground, because the model
+	# clears that flag again in the same call while the crow is still on the
+	# floor. Announced BEFORE the move, so the dust is left where the feet were.
+	if PlayerMotion.compute_velocity(_state, input, was_on_floor, _tuning, delta):
+		_on_jumped()
 	velocity = Vector2(float(_state["vx"]), float(_state["vy"]))
 	var fall_speed := velocity.y
 	move_and_slide()
@@ -232,11 +236,6 @@ func _physics_process(delta: float) -> void:
 		_facing = -1
 	elif input["right"]:
 		_facing = 1
-
-	var jumping_now := bool(_state["is_jumping"])
-	if jumping_now and not _was_jumping:
-		_on_jumped()
-	_was_jumping = jumping_now
 
 	_update_animation()
 

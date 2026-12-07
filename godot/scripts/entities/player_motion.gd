@@ -19,7 +19,13 @@ const WORLD_GRAVITY := 800.0
 ## input: { left, right, jump_just_pressed, jump_held, sprint }
 ## tuning: player_base.json dict (accel, drag, maxSpeed, jumpVelocity, coyoteMs,
 ##         jumpBufferMs, gravityScale, terminalVelocity)
-static func compute_velocity(state: Dictionary, input: Dictionary, on_floor: bool, tuning: Dictionary, dt: float) -> void:
+##
+## Returns true on the one tick a jump's impulse fires. That is a report, not
+## state: nothing in `state` is written differently because of it, so the golden
+## fixture is untouched. It exists because `is_jumping` cannot answer the
+## question -- a jump that starts on the floor raises it and clears it again
+## below, in this same call.
+static func compute_velocity(state: Dictionary, input: Dictionary, on_floor: bool, tuning: Dictionary, dt: float) -> bool:
 	var dt_ms := dt * 1000.0
 	var accel := float(tuning.get("accel", 600.0))
 	var drag := float(tuning.get("drag", 800.0))
@@ -164,7 +170,9 @@ static func compute_velocity(state: Dictionary, input: Dictionary, on_floor: boo
 	var vy := float(state["vy"]) + (WORLD_GRAVITY * gravity_scale) * dt
 
 	# --- Jump ---
+	var jumped := false
 	if float(state["jump_buffer_ms"]) > 0.0 and float(state["coyote_ms"]) > 0.0:
+		jumped = true
 		vy = -jump_velocity
 		state["jump_buffer_ms"] = 0.0
 		state["coyote_ms"] = 0.0
@@ -181,6 +189,7 @@ static func compute_velocity(state: Dictionary, input: Dictionary, on_floor: boo
 	# Terminal velocity cap (Phaser maxVelocityY clamps both directions).
 	vy = clampf(vy, -terminal, terminal)
 	state["vy"] = vy
+	return jumped
 
 static func new_state() -> Dictionary:
 	return {"vx": 0.0, "vy": 0.0, "coyote_ms": 0.0, "jump_buffer_ms": 0.0, "is_jumping": false,

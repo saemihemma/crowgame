@@ -41,3 +41,41 @@ func test_motion_parity() -> void:
 			assert_eq(bool(state["is_jumping"]), bool(exp["is_jumping"]), "%s f%d is_jumping" % [sc["name"], i])
 			assert_almost_eq(x, float(exp["x"]), 1e-4, "%s f%d x" % [sc["name"], i])
 			assert_almost_eq(y, float(exp["y"]), 1e-4, "%s f%d y" % [sc["name"], i])
+
+## compute_velocity says, by its return value, on which tick the jump impulse
+## fired. That is the only way to know: `is_jumping` cannot tell a caller,
+## because a jump that starts on the floor raises it and clears it in the same
+## call (see full_jump_arc frame 0 in the fixture: vy -475, is_jumping false).
+## player.gd used to wait for that flag to rise, and so the jump sound and dust
+## only ever played for coyote jumps.
+##
+## The tick each scenario jumps on, by name. Every scenario not listed here must
+## never report a jump at all.
+const JUMP_TICKS := {
+	"full_jump_arc": [0],
+	"variable_short_hop": [0],
+	"coyote_jump": [3],
+	"jump_buffer_then_land": [2],
+	"sprint_jump_keeps_speed": null,  # jumps once; the tick is the fixture's business
+}
+
+func test_the_jump_tick_is_reported_exactly_once() -> void:
+	var dt := float(_fix["dt"])
+	var jump_velocity := float(_tuning["jumpVelocity"])
+	for sc in _fix["scenarios"]:
+		var state := PlayerMotion.new_state()
+		var fired: Array = []
+		var ticks: Array = sc["ticks"]
+		for i in ticks.size():
+			var input: Dictionary = ticks[i]
+			if PlayerMotion.compute_velocity(state, input, bool(input.get("on_floor", false)), _tuning, dt):
+				fired.append(i)
+				assert_almost_eq(float(state["vy"]), -jump_velocity, TOL,
+					"%s f%d: a reported jump is the tick vy becomes the impulse" % [sc["name"], i])
+		var scenario := String(sc["name"])
+		if not JUMP_TICKS.has(scenario):
+			assert_eq(fired.size(), 0, "%s never jumps" % scenario)
+		elif JUMP_TICKS[scenario] == null:
+			assert_eq(fired.size(), 1, "%s jumps once" % scenario)
+		else:
+			assert_eq(fired, JUMP_TICKS[scenario], "%s reports its jump on the tick it starts" % scenario)
