@@ -210,7 +210,13 @@ function validateLearnerConstants() {
     // validateOperandRailStaysOptIn() below owns both directions of that truth.
     ensureSourcePattern('godot/scripts/ui/math_challenge.gd', /var options: Array = answer\.get\("options", \[\]\)/, 'MCQ options drive the answer buttons');
     ensureSourcePattern('godot/scripts/scenes/login.gd', /func _finish_login\(\) -> void:/, 'login success rehydrate owner');
-    ensureSourcePattern('godot/scripts/scenes/login.gd', /SaveManager\.switch_profile\(\)/, 'profile-switch on login');
+    // The rehydrate has ONE owner and two callers: the login screen, and a
+    // relaunch with a child already logged in. Pinned from both ends, because
+    // when only login had it a returning child's ladder was reset on relaunch.
+    ensureSourcePattern('godot/scripts/scenes/login.gd', /ProfileSession\.activate\(\)/, 'login activates the profile session');
+    ensureSourcePattern('godot/scripts/systems/elo_update_manager.gd', /ProfileSession\.resume\(\)/, 'relaunch activates the profile session');
+    ensureSourcePattern('godot/scripts/systems/profile_session.gd', /SaveManager\.switch_profile\(\)/, 'profile-switch on activation');
+    ensureSourcePattern('godot/scripts/systems/profile_session.gd', /LearnerStateManager\.initialize\(/, 'learner state rehydrated on activation');
 
     // The downward ratchet guard. Demotion must be evaluated only on the wrong
     // answer itself — evaluating it on every attempt is what let one miss cost

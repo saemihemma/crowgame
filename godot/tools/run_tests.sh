@@ -133,5 +133,16 @@ hold_status=$?
 reset_store
 run_scene res://tests/integration/PerfProbe.tscn
 perf_status=$?
+# A child's learner state has to survive closing the game, and that can only be
+# seen from a store a PREVIOUS process wrote: one reset, then two processes.
+# Stage 2 does not log in -- a persisted active user is the state boot.gd sends
+# straight to the menu -- so there must be NO reset_store between the two.
+reset_store
+RESUME_PROBE_STAGE=1 run_scene res://tests/integration/ResumeProbe.tscn
+resume_status=$?
+RESUME_PROBE_STAGE=2 run_scene res://tests/integration/ResumeProbe.tscn
+resume_two_status=$?
+(( resume_status != 0 || resume_two_status != 0 )) && resume_status=1
+reset_store
 
-exit $(( guard_status != 0 || asset_status != 0 || reach_status != 0 || unit_status != 0 || land_status != 0 || coin_status != 0 || owl_status != 0 || climb_status != 0 || shoot_status != 0 || death_status != 0 || hold_status != 0 || perf_status != 0 ))
+exit $(( guard_status != 0 || asset_status != 0 || reach_status != 0 || unit_status != 0 || land_status != 0 || coin_status != 0 || owl_status != 0 || climb_status != 0 || shoot_status != 0 || death_status != 0 || hold_status != 0 || perf_status != 0 || resume_status != 0 ))

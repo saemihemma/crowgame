@@ -82,6 +82,13 @@ func _ready() -> void:
 	EventBus.level_owls.connect(_on_level_started)
 	EventBus.level_complete.connect(_on_level_ended)
 	await _refresh_session()
+	# A relaunch with a child already logged in: ProfileSession.resume() ran
+	# before the server had said whether this device is enrolled, so its bind was
+	# a no-op. Now that it has answered, bind -- otherwise a resumed session has
+	# no server child, mark_dirty() does nothing, and a whole sitting is neither
+	# uploaded nor pulled.
+	if _enrolled and ProfileManager.get_active_user() != null:
+		bind_active_profile()
 
 ## A level just built itself, which is the earliest reliable "a child is playing"
 ## signal the event bus carries -- level_owls is emitted once per load with the

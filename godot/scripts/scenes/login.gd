@@ -583,21 +583,7 @@ func _try_create() -> void:
 	_finish_login()
 
 func _finish_login() -> void:
-	SaveManager.switch_profile()
-	# Map this device's local childId to the server child and pull the cloud save
-	# if this device is enrolled. A no-op otherwise, and never blocking: the local
-	# save is already loaded and playable by this point.
-	if CloudSync.is_enrolled():
-		CloudSync.bind_active_profile()
-	var save := SaveManager.get_data()
-	ELOManager.initialize(save.get("eloStats", null))
-	LearnerStateManager.initialize(ProfileManager.get_active_profile(), save.get("learnerState", null), ELOManager.get_stats())
-	# Where this child STARTS, from the birth year already on the profile. Before
-	# LearnerSyncService.init so the snapshot it caches is the seeded one, and
-	# after initialize so there is a snapshot to seed. A no-op for a returning
-	# child, for a leikskóli child and for a profile with no birth year on file
-	# (MathPlacement.apply_seed).
-	MathPlacement.apply_seed(ProfileManager.get_active_profile())
-	LearnerSyncService.init(LearnerStateManager.get_snapshot())
-	MathProblemManager.hydrate_recent_problems(save.get("telemetry", {}).get("answeredProblemIds", []))
+	# The same call a relaunch makes (ELOUpdateManager._ready), so a child who
+	# logs in and a child who was already logged in end up in the same state.
+	ProfileSession.activate()
 	SceneRouter.goto("main_menu")

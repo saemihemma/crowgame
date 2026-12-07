@@ -25,6 +25,12 @@ func _ready() -> void:
 			return true
 		return pool.get_problems_in_curriculum_step_range(domain, step, step, []).size() >= 3
 	)
+	# A RELAUNCH WITH A CHILD ALREADY LOGGED IN. boot.gd skips the login screen
+	# for them, so nothing else would restore their learner state. Here because
+	# this is the first autoload at which everything activate() touches exists
+	# and is ready, and after the provider above so the ladder it restores is
+	# reconciled against real content.
+	ProfileSession.resume()
 
 func _on_problem_presented(problem: Dictionary) -> void:
 	_problem_id = String(problem.get("id", ""))
