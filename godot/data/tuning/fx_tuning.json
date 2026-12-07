@@ -39,6 +39,15 @@
   "dust_alpha": 0.8,
   "laser_alpha": 0.8,
   "focus_brightness": 1.15,
+  "coin": {
+    "_comment": "How a collectible moves (scripts/entities/pickup_motion.gd), for coins and big coins alike. bob_px is the whole travel, top to bottom, and bob_period_s one full bob: BRAND 9.5's 4px on a 1.6s sine. bob_ripple_px is how far along a row the wave takes to come round again, so coins a tile apart are an eighth of a bob out of step and a row ripples instead of pulsing. The pop is BRAND 9.2's collect deform: swell to pop_scale, then to nothing, pop_ms in all, with pop_rise_share of it spent swelling. Under reduced motion there is no bob and a collected coin simply goes.",
+    "bob_px": 4,
+    "bob_period_s": 1.6,
+    "bob_ripple_px": 256,
+    "pop_scale": 1.4,
+    "pop_ms": 140,
+    "pop_rise_share": 0.4
+  },
   "ambience": {
     "_comment": "The air of each world (scripts/ui/fx/world_ambience.gd): the motes brand/LEVEL_ART_BIBLE.md lists under each world's 'Particles'. `worlds` is keyed by THEME id and each entry is one mote type. shape: dot | tumble (a sliver turning over: leaves, confetti, a feather) | glint (a twinkling point that opens into a cross) | puff (grows as it rises) | balloon | streak (a vertical ray `width` px wide and `size` px tall, brightest at its foot). colors are palette ROLES from that world's theme, never hex. Ranges are [low, high] and each mote picks once: size and sway_px in px, vx/vy in px/s (negative vy rises), period_s is one sway/tumble/twinkle. depth is parallax, 0 pinned to the screen and 1 moving with the world; the scenery strips are 0.10/0.25/0.45, so the air sits above that. band is the slice of screen height the type lives in, top to bottom, 0..1. duty is the part of a glint's cycle it is lit. waves turns a type into a formation: its motes stand evenly across the screen and sway in a travelling wave with that many crests, which is how a row of streaks becomes an aurora curtain (give such a type one vx and one period, not ranges, or the curtain frays). fade_up thins a mote toward the top of its band. layer 'front' puts a type on the sparse pass in front of the world: keep those to one- and two-pixel dots, because everything on the back pass is behind the crow by construction and these are not. max_motes is a hard cap on the whole field and a promise about cost; test_world_ambience.gd holds every world to it. Under reduced motion each type keeps reduced_motion_keep of its count and nothing drifts.",
     "max_motes": 120,

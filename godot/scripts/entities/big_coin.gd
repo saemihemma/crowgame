@@ -39,6 +39,7 @@ var coin_id := ""
 var banked := false
 
 @onready var _anim: AnimatedSprite2D = $Anim
+var _motion: PickupMotion
 
 func setup_from_spawn(s: Dictionary) -> void:
 	position = Vector2(s["x"], s["y"])
@@ -52,6 +53,9 @@ func _ready() -> void:
 		_become_ghost()
 		return
 	_anim.play("spin")
+	# Only a coin still to be found bobs and pops. The ghost above is a socket,
+	# and its ring is drawn where the node is, so it stays where it is.
+	_motion = PickupMotion.attach(self, _anim, SPRITE_KEY)
 	body_entered.connect(_on_body_entered)
 	# THE SHIMMER IS THE HINT, and its silence is half of it. A big coin you have
 	# never found emits a very quiet high shimmer from about a screen away; the
@@ -86,11 +90,13 @@ func _draw() -> void:
 		Color(ThemeManager.get_color_value("coin"), GHOST_RING_ALPHA), GHOST_RING_WIDTH)
 
 func _on_body_entered(body: Node) -> void:
-	if banked or not body.is_in_group("player"):
+	if banked or is_queued_for_deletion() or not body.is_in_group("player"):
 		return
 	var game := _find_game()
 	if game != null:
 		game.collect_big_coin(self)
+	if is_queued_for_deletion():
+		_motion.pop()
 
 func _find_game() -> Node:
 	var n := get_parent()

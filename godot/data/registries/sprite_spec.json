@@ -91,6 +91,11 @@
    "frameWidth": 32,
    "frameHeight": 32,
    "anchor": "center",
+   "pickup": {
+    "width": 32,
+    "height": 32,
+    "why": "The box a child has to touch to collect it, in frame pixels, centred on the frame. It is the FRAME, unlike a character's `body`: a coin face-on fills all 32px, and a pickup that is smaller than its drawing means the crow's beak can be visibly inside a coin that has not been collected. It was a 20x20 literal in Coin.tscn, and narrowing the crow's body from 40px to 24 cut the reach of every coin by 16px without anyone touching a coin. Generous is the right direction to be wrong in for a five-year-old; test_collision_fidelity.gd fails if this is ever smaller than the art."
+   },
    "description": "Coins and small collectibles. One tile, centred on its spawn point.",
    "art_notes": [
     "Centred, not bottom-aligned — these float.",
@@ -101,6 +106,11 @@
    "frameWidth": 64,
    "frameHeight": 64,
    "anchor": "center",
+   "pickup": {
+    "width": 64,
+    "height": 64,
+    "why": "As for `pickup`: the frame, because the big coin face-on fills it. It was a 44x44 literal in BigCoin.tscn under 64x64 art."
+   },
    "description": "The three big coins hidden in every level. Two tiles across, centred on its spawn point, and deliberately NOT the size of a coin: a child has to tell one from an ordinary coin across a screen, because a coin goes into a lifetime purse and this is a third of a level's progress.",
    "art_notes": [
     "Centred, not bottom-aligned — these float, like a coin.",

@@ -29,7 +29,7 @@ static func class_defaults(class_name_: String) -> Dictionary:
 		push_warning("SpriteSheet: unknown sprite class '%s'" % class_name_)
 		return {}
 	var out := {}
-	for k in ["frameWidth", "frameHeight", "anchor", "body"]:
+	for k in ["frameWidth", "frameHeight", "anchor", "body", "pickup"]:
 		if (c as Dictionary).has(k):
 			out[k] = (c as Dictionary)[k]
 	return out
@@ -53,6 +53,19 @@ static func body_box(key: String) -> Vector2:
 	if not (body is Dictionary):
 		return Vector2.ZERO
 	return Vector2(float((body as Dictionary).get("width", 0.0)), float((body as Dictionary).get("height", 0.0)))
+
+
+## The box a child has to touch to collect `key`, in frame pixels, or ZERO when
+## its class declares none.
+##
+## The pickup's counterpart to body_box, and declared in the same place for the
+## same reason: a size in a .tscn is a number nobody re-reads when the art or the
+## crow changes. Centred on the frame, because a pickup's anchor is its centre.
+static func pickup_box(key: String) -> Vector2:
+	var box: Variant = entry(key).get("pickup", null)
+	if not (box is Dictionary):
+		return Vector2.ZERO
+	return Vector2(float((box as Dictionary).get("width", 0.0)), float((box as Dictionary).get("height", 0.0)))
 
 
 ## Fully resolved entry: the sprite's own fields laid over its class defaults.
