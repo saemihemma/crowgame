@@ -368,3 +368,116 @@ func test_leaving_a_level_is_announced_however_it_is_left() -> void:
 	game.free()
 	assert_eq(heard[0], 1, "the level scene going away is the announcement")
 	EventBus.level_exited.disconnect(on_exit)
+
+# ── a failed upload waits before it is tried again ──────────────────────────
+#
+# A failure used to leave the save dirty with the debounce already spent, so
+# the very next frame sent it again: an enrolled tablet with no network asked
+# the server sixty times a second for as long as it was offline. The clock is
+# driven a second at a time, as above.
+
+var _put_count := 0
+var _put_bodies: Array = []
+var _server_up := false
+
+## A server that is down until `_server_up`, and remembers every save it is sent.
+func _a_server_that_may_be_down(_method: int, path: String, body: Variant) -> Dictionary:
+	if path.ends_with("/save"):
+		_put_count += 1
+		_put_bodies.append(body)
+	if not _server_up:
+		return {"ok": false, "json": null, "code": 0}
+	var applied: Array = []
+	if body is Dictionary:
+		for attempt: Variant in (body as Dictionary).get("attempts", []):
+			applied.append((attempt as Dictionary).get("attemptId", ""))
+	return {"ok": true, "code": 200, "json": {"outcome": "accepted", "appliedAttemptIds": applied}}
+
+func _offline_and_dirty() -> void:
+	await _two_children()
+	_put_count = 0
+	_put_bodies = []
+	_server_up = false
+	CloudSync._transport = _a_server_that_may_be_down
+	CloudSync.mark_dirty()
+
+func _backoff() -> Array:
+	return Config.ui("cloud/retry_backoff_seconds", [])
+
+func test_the_backoff_is_tuned_and_grows() -> void:
+	var steps := _backoff()
+	assert_true(steps.size() >= 2, "retry_backoff_seconds is read, and has more than one step")
+	for i in range(1, steps.size()):
+		assert_true(float(steps[i]) > float(steps[i - 1]), "each wait is longer than the one before")
+	assert_true(float(steps[0]) >= 1.0, "and even the first is not the next frame")
+
+func test_a_failed_upload_is_not_retried_on_the_next_frame() -> void:
+	await _offline_and_dirty()
+	await _play_for(CloudSync.FLUSH_DEBOUNCE)
+	assert_eq(_put_count, 1, "the debounce ends and the save is tried once")
+	CloudSync._process(0.016)
+	CloudSync._process(0.016)
+	assert_eq(_put_count, 1, "the frames after a failure do not try again")
+	await _play_for(float(_backoff()[0]))
+	assert_eq(_put_count, 2, "the first wait does")
+	_cloud_cleanup()
+
+func test_an_offline_device_settles_at_the_longest_wait() -> void:
+	await _offline_and_dirty()
+	var steps := _backoff()
+	var cap := float(steps[steps.size() - 1])
+	await _play_for(CloudSync.FLUSH_DEBOUNCE)
+	for step: Variant in steps:
+		await _play_for(float(step))
+	var before := _put_count
+	assert_eq(before, steps.size() + 1, "one try per wait on the way up")
+	await _play_for(cap * 10.0)
+	assert_eq(_put_count - before, 10, "then one per longest wait, however long it stays offline")
+	_cloud_cleanup()
+
+func test_unsent_answers_go_up_when_the_network_comes_back() -> void:
+	await _offline_and_dirty()
+	var local_id := String(ProfileManager.get_active_profile().get("childId", ""))
+	LearnerSyncService._enqueue_attempt({"childId": local_id, "attemptId": "kept-while-offline"})
+	await _play_for(CloudSync.FLUSH_DEBOUNCE)
+	await _play_for(float(_backoff()[0]))
+	assert_eq(LearnerSyncService.get_queued_attempts(local_id).size(), 1, "still queued while offline")
+	_server_up = true
+	await _play_for(float(_backoff()[1]))
+	var last: Dictionary = _put_bodies[_put_bodies.size() - 1]
+	var sent: Array = last.get("attempts", [])
+	assert_true(sent.size() == 1 and String(sent[0].get("attemptId", "")) == "kept-while-offline",
+		"the answer given offline is in the upload that gets through")
+	assert_eq(LearnerSyncService.get_queued_attempts(local_id).size(), 0, "and leaves the queue once confirmed")
+	assert_true(not CloudSync._dirty, "nothing is left to send")
+	_cloud_cleanup()
+
+func test_a_success_puts_the_wait_back_to_the_start() -> void:
+	await _offline_and_dirty()
+	await _play_for(CloudSync.FLUSH_DEBOUNCE)
+	await _play_for(float(_backoff()[0]))
+	await _play_for(float(_backoff()[1]))
+	assert_eq(_put_count, 3, "three failures in")
+	_server_up = true
+	await _play_for(float(_backoff()[2]))
+	assert_eq(_put_count, 4, "the network is back and the save lands")
+	# The next failure is a fresh one, not the fifth in a row.
+	_server_up = false
+	CloudSync.mark_dirty()
+	await _play_for(CloudSync.FLUSH_DEBOUNCE)
+	assert_eq(_put_count, 5, "a later failure")
+	await _play_for(float(_backoff()[0]))
+	assert_eq(_put_count, 6, "waits the shortest wait again")
+	_cloud_cleanup()
+
+## Leaving is the one moment worth a try regardless: it is a single request, not
+## a loop, and it may be the last chance this sitting gets.
+func test_leaving_still_tries_once_during_a_wait() -> void:
+	await _offline_and_dirty()
+	await _play_for(CloudSync.FLUSH_DEBOUNCE)
+	assert_eq(_put_count, 1, "failed, and now waiting")
+	await CloudSync.flush_now()
+	assert_eq(_put_count, 2, "an explicit flush is still sent")
+	CloudSync._process(0.016)
+	assert_eq(_put_count, 2, "and its failure does not start a loop either")
+	_cloud_cleanup()

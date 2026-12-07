@@ -59,6 +59,10 @@ var _server_reachable := false
 var _dirty := false
 var _since_dirty := 0.0
 var _in_flight := false
+## Uploads that have failed in a row, and how long the debounce's retry still
+## has to wait because of them. See _note_failure.
+var _failed_in_a_row := 0
+var _retry_wait := 0.0
 var _remote_child_id := ""
 ## The profile `_remote_child_id` belongs to. Every request that is answered
 ## later is checked against this AND against who is active now: two children
@@ -304,6 +308,8 @@ func unbind() -> void:
 	_bound_user = ""
 	_dirty = false
 	_pending_pings = 0
+	# The wait belonged to what was queued for that child, and it is gone.
+	_note_success()
 	_update_processing()
 
 ## Is `username` both the child this is bound to and the child who is active?
@@ -372,13 +378,42 @@ func mark_dirty() -> void:
 
 func _process(delta: float) -> void:
 	_since_dirty += delta
+	_retry_wait = maxf(0.0, _retry_wait - delta)
 	if _playing:
 		_since_ping += delta
 		if _since_ping >= PING_INTERVAL:
 			_since_ping = 0.0
 			_earn_ping()
-	if _dirty and not _in_flight and _since_dirty >= FLUSH_DEBOUNCE:
+	if _dirty and not _in_flight and _since_dirty >= FLUSH_DEBOUNCE and _retry_wait <= 0.0:
 		flush_now()
+
+## A failed upload waits before the debounce tries it again.
+##
+## A failure leaves the save dirty with the debounce already spent, so without
+## this the very next frame sent it again -- and the one after: a tablet with no
+## network asked the server sixty times a second for as long as it was offline,
+## and a server that was struggling got every enrolled device at once.
+##
+## The waits are cloud/retry_backoff_seconds, one step per failure in a row and
+## then the last step for as long as it goes on. Nothing is dropped while it
+## waits: the save stays dirty and the attempts stay queued, so what a child
+## answered offline goes up with the first upload that gets through.
+##
+## Only the debounce waits. flush_now() itself does not: leaving the game is one
+## request rather than a loop, and it may be this sitting's last chance.
+func _note_failure() -> void:
+	var steps: Variant = Config.ui("cloud/retry_backoff_seconds", [])
+	if steps is Array and not (steps as Array).is_empty():
+		var list: Array = steps
+		_retry_wait = float(list[mini(_failed_in_a_row, list.size() - 1)])
+	else:
+		# No steps tuned: fall back to the debounce, which is at least not a loop.
+		_retry_wait = FLUSH_DEBOUNCE
+	_failed_in_a_row += 1
+
+func _note_success() -> void:
+	_failed_in_a_row = 0
+	_retry_wait = 0.0
 
 func _notification(what: int) -> void:
 	# APPLICATION_PAUSED is the reliable "the player is leaving" signal on a
@@ -423,6 +458,7 @@ func flush_now() -> void:
 		# Nothing is lost: the local save is authoritative on this device and the
 		# attempts stay queued. Mark dirty again so the next debounce retries --
 		# for the child who sent it, never for whoever is playing now.
+		_note_failure()
 		if same_child:
 			_dirty = true
 			set_process(true)
@@ -434,13 +470,19 @@ func flush_now() -> void:
 	# the queue is keyed by the sender's local id, captured before the request.
 	LearnerSyncService.confirm_attempts(local_child_id, body.get("appliedAttemptIds", []))
 	if not same_child:
+		_note_success()
 		sync_finished.emit(true)
 		return
 
 	# Pings ride along AFTER the save, on the same flush, so ordinary play costs
 	# no extra request cadence -- and if this one fails they stay pending, which
 	# is the same contract the attempt queue has.
-	await _flush_pings()
+	# The flush only counts as through if they went too: a ping that fails
+	# marks the save dirty again, and that retry has to wait like any other.
+	if await _flush_pings():
+		_note_success()
+	else:
+		_note_failure()
 
 	# That was another wait, and the tablet can change hands during it as well:
 	# the save in this answer is still `user`'s, so it is asked again.
@@ -452,14 +494,15 @@ func flush_now() -> void:
 			SaveManager.adopt_remote_save(state.get("save", {}))
 	sync_finished.emit(true)
 
-## Hand the accrued play intervals to the server.
+## Hand the accrued play intervals to the server. Returns whether the server
+## took them (or there were none to take).
 ##
 ## A count, not timestamps: received_at is the server's clock for every other
 ## analytics column and there is no reason for this to be the exception. A batch
 ## of six pings is six intervals of play, wherever the device thought it was.
-func _flush_pings() -> void:
+func _flush_pings() -> bool:
 	if _pending_pings <= 0 or _remote_child_id == "":
-		return
+		return true
 	var sending := _pending_pings
 	var user := _bound_user
 	var res := await _request(HTTPClient.METHOD_POST, "/play/pings", {
@@ -469,15 +512,16 @@ func _flush_pings() -> void:
 	# The count below is the current child's. An answer about the previous
 	# child's pings must not be subtracted from it, or re-queued against it.
 	if not _is_serving(user):
-		return
+		return bool(res["ok"])
 	if res["ok"]:
 		_pending_pings = maxi(0, _pending_pings - sending)
-		return
+		return true
 	# Left pending, and the next flush retries. Pings are droppable in a way
 	# attempts are not, so a full queue quietly stops growing rather than
 	# displacing anything that matters.
 	_dirty = true
 	set_process(true)
+	return false
 
 func _on_challenge_complete(_payload: Dictionary) -> void:
 	mark_dirty()

@@ -704,7 +704,7 @@ Part of the contract, because they protect the server from the client.
 
 | Concern | Rule | Why |
 | --- | --- | --- |
-| Save upload | debounce ~20 s, plus on `APPLICATION_PAUSED`, plus on scene change | `SaveManager` wires `coins_changed → save()`, so every coin pickup is a local save. Uploading per save would melt the API. Do not rely on page-unload on the web. |
+| Save upload | debounce ~20 s, plus on `APPLICATION_PAUSED`, plus on scene change; a failed upload waits `cloud/retry_backoff_seconds` (5 s, 15 s, then 60 s for as long as it keeps failing) before the debounce tries again | `SaveManager` wires `coins_changed → save()`, so every coin pickup is a local save. Uploading per save would melt the API. Do not rely on page-unload on the web. |
 | Attempt batches | ≤100 attempts, ≤256 KB | bounded work per request |
 | Save blob | ≤512 KB | it is a JSON document, not a filesystem |
 | Error events | ≤10/session, ≤1 per fingerprint/session, ≤20 KB each, ring buffer that drops when full, honour `429` + `Retry-After` | errors are droppable; attempts are not |
