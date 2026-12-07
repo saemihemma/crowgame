@@ -92,3 +92,8 @@ output/audio-takes/
 # brand/SOUND_DESIGN.md and the manifest, so committing it would be a second copy
 # of both, free to drift. Regenerate it in one command whenever it is wanted.
 output/audio-prompts.md
+
+# Films from godot/tools/record.sh -- a level played by the autopilot, as mp4 and
+# gif. Same category as the review aids above: made on demand to show a change,
+# megabytes each, and nothing reads them back.
+output/recordings/

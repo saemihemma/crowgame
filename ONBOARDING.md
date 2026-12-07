@@ -126,6 +126,8 @@ shows you. Full-screen cards go in a `FitBox` for that reason, and
 | regenerate the placeholder bank | `npm run audio:sfx` (synthesized, deterministic) |
 | commission real sounds | `npm run audio:gen -- --list`, then `--dry-run` before spending anything |
 | add a sprite | `python3 godot/tools/check_assets.py --spec`, then [the sprite contract](./ARCHITECTURE.md#the-sprite-contract) |
+| look at a level, a board or a screen as it really renders | `bash godot/tools/capture.sh level_07 play,math` — a still per variant into `output/godot-shots/` (the variants are listed at the top of the script) |
+| show a visual or game-feel change moving | `bash godot/tools/record.sh level_07 15` — an autopilot plays the level through the real input actions and you get `output/recordings/level_07.mp4` and `.gif`; record before and after, the run is seeded so the two differ only by your change |
 | change ELO/learner/movement constants | edit `math-kernel/**`, regenerate fixtures, keep Godot parity green, all in one commit |
 | add curriculum content | [the authoring pipeline](./ARCHITECTURE.md#the-math-authoring-pipeline), then `npm run math:materialize` |
 | change anything on the wire | [the wire contract](./ARCHITECTURE.md#the-wire-contract) first — it is frozen deliberately |
