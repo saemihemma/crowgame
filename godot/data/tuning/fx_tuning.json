@@ -41,7 +41,10 @@
     "completion": 24,
     "default": 14,
     "owl_saved": 30,
-    "chain_link": 12
+    "chain_link": 12,
+    "_max_live_comment": "Not an amount: the most burst emitters allowed alive at once, across the whole game. Normal play peaks at a handful (a completion is three), so this is a ceiling for a runaway, not a look. warm_alpha is the opacity of the one-particle burst the title screen draws to build the particle shaders behind the loading bar: low enough to be invisible, above the alpha at which the renderer skips the draw.",
+    "max_live": 12,
+    "warm_alpha": 0.01
   },
   "number_fly_up": {
     "rise": 36.0,

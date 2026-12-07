@@ -54,6 +54,7 @@ func _ready() -> void:
 	_started_at = Time.get_ticks_msec()
 	_build()
 	_queue = _begin_preload()
+	DopamineFX.warm(self)
 	set_process(true)
 
 

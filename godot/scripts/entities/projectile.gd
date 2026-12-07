@@ -25,18 +25,13 @@ func _add_trail() -> void:
 	p.amount = 16
 	p.lifetime = 0.25
 	p.local_coords = false
-	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(-_dir, 0, 0)
-	mat.spread = 12.0
-	mat.initial_velocity_min = 20.0
-	mat.initial_velocity_max = 60.0
-	mat.gravity = Vector3.ZERO
-	mat.scale_min = 1.0
-	mat.scale_max = 2.0
+	# Shared and never freed, so a shot fired after the last beam expired does
+	# not rebuild the particle shader (DopamineFX.burst_material has the story).
+	# The colour is this emitter's own tint rather than the material's.
+	p.process_material = DopamineFX.trail_material(_dir)
 	var laser := ThemeManager.get_color_value("laser")
 	laser.a = Config.fx("laser_alpha", 0.8)
-	mat.color = laser
-	p.process_material = mat
+	p.modulate = laser
 	add_child(p)
 
 func _physics_process(delta: float) -> void:
