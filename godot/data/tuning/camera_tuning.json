@@ -7,5 +7,8 @@
   "shakeDuration": 300,
   "shakeIntensity": 0.008,
   "zoomLevel": 1.0,
-  "leadAhead": 50
+  "_lead_comment": "Look-ahead (BRAND 9.4): the camera's target sits leadAhead px in front of the crow in the direction it is walking, so the view opens that way. leadLerp is the share of the remaining distance closed per tick at lerpReferenceHz (0.05 at 60 is about a third of a second to get most of the way); the code converts it to time, so the ease is the same at any tick rate. No lead below player/walk_speed_threshold, none under reduced motion, and it is held to deadzone.width whatever is written here, so it can never stand the crow further from the middle of the screen than the dead zone already does.",
+  "leadAhead": 50,
+  "leadLerp": 0.05,
+  "lerpReferenceHz": 60
 }

@@ -57,3 +57,12 @@ func test_hitstop_is_short_and_the_crows_is_the_longer() -> void:
 	assert_true(crow > enemy, "the crow's is the heavier beat (got %s)" % crow)
 	assert_true(crow / 1000.0 < DeathBeat.hold_seconds() * 0.5,
 		"and comes out of the stumble beat's own length rather than adding to it")
+
+func test_camera_lead_is_tuned_in_json() -> void:
+	var cam := _load("res://data/tuning/camera_tuning.json")
+	assert_true(float(cam.get("leadAhead", 0.0)) > 0.0, "leadAhead is set")
+	var lerp_share := float(cam.get("leadLerp", 0.0))
+	assert_true(lerp_share > 0.0 and lerp_share < 1.0, "leadLerp is a share of the way per tick")
+	assert_true(float(cam.get("lerpReferenceHz", 0.0)) > 0.0, "and says which tick it means")
+	assert_true(float(cam["leadAhead"]) <= float(cam["deadzone"]["width"]),
+		"the lead stays inside the dead zone it shares the screen with")

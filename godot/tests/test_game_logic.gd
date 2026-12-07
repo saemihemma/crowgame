@@ -689,3 +689,114 @@ func test_the_hitstop_is_inside_the_beat_not_added_to_it() -> void:
 	assert_true(short >= 0.0 and short + 0.1 * DeathBeat.FADE_SHARE <= 0.1 + 0.0001,
 		"even when the beat is tuned shorter than the hitstop")
 	assert_almost_eq(DeathBeat.still_seconds(0.0), 0.0, 0.0001, "and a beat that is off has none")
+
+# ─── Camera look-ahead ────────────────────────────────────
+# BRAND 9.4: the view opens a little in the direction of travel. The lead moves
+# the camera's TARGET (its position under the crow), never its offset, so the
+# level limits, the dead zone and the smoothing all still apply to it.
+
+const LEAD_TICK := 1.0 / 60.0
+
+func _camera_tuning() -> Dictionary:
+	return DataManager.get_dict("CAMERA_TUNING")
+
+func _run_lead(g: Node2D, vx: float, ticks: int, delta: float = LEAD_TICK) -> float:
+	g.get_player().velocity.x = vx
+	var biggest_step := 0.0
+	for i in ticks:
+		var before: float = g._camera.position.x
+		g._update_camera_lead(delta)
+		biggest_step = maxf(biggest_step, absf(g._camera.position.x - before))
+	return biggest_step
+
+func test_the_camera_leads_the_way_the_crow_is_going() -> void:
+	var was: bool = UiFx.reduced_motion()
+	_set_reduced_motion(false)
+	var g := _make_game()
+	var lead := float(_camera_tuning()["leadAhead"])
+	assert_almost_eq(g._camera.position.x, 0.0, 0.0001, "no lead standing at the spawn")
+	var step := _run_lead(g, 200.0, 240)
+	assert_almost_eq(g._camera.position.x, lead, 0.5, "walking right opens the view to the right")
+	assert_true(step <= lead * float(_camera_tuning()["leadLerp"]) + 0.001,
+		"and gets there a little at a time (biggest step %.2fpx)" % step)
+	_run_lead(g, -200.0, 240)
+	assert_almost_eq(g._camera.position.x, -lead, 0.5, "and to the left when it turns")
+	_run_lead(g, 0.0, 240)
+	assert_almost_eq(g._camera.position.x, 0.0, 0.5, "standing still recentres")
+	assert_almost_eq(g._camera.position.y, 0.0, 0.0001, "and it never leads up or down")
+	g.free()
+	_set_reduced_motion(was)
+
+## The ease is written against time, not against ticks, so a build that ever
+## ticks at another rate gets the same camera.
+func test_the_lead_is_the_same_at_any_tick_rate() -> void:
+	var was: bool = UiFx.reduced_motion()
+	_set_reduced_motion(false)
+	var g := _make_game()
+	_run_lead(g, 200.0, 30, 1.0 / 60.0)
+	var at_60: float = g._camera.position.x
+	g._camera_lead = 0.0
+	_run_lead(g, 200.0, 60, 1.0 / 120.0)
+	assert_almost_eq(g._camera.position.x, at_60, 0.01, "half a second is half a second")
+	assert_true(at_60 > 0.0 and at_60 < float(_camera_tuning()["leadAhead"]), "and is part-way there")
+	g.free()
+	_set_reduced_motion(was)
+
+## However the lead is tuned, it can never stand the crow further from the
+## middle of the screen than the dead zone already lets it stand.
+func test_the_lead_cannot_push_the_crow_out_of_the_middle() -> void:
+	var was: bool = UiFx.reduced_motion()
+	_set_reduced_motion(false)
+	var tuning := _camera_tuning()
+	var tuned: Variant = tuning["leadAhead"]
+	tuning["leadAhead"] = 5000
+	var g := _make_game()
+	_run_lead(g, 200.0, 600)
+	var dead_zone := float((tuning["deadzone"] as Dictionary)["width"])
+	assert_true(g._camera.position.x <= dead_zone + 0.001,
+		"a wild leadAhead is held to the dead zone (got %.1f)" % g._camera.position.x)
+	g.free()
+	tuning["leadAhead"] = tuned
+	_set_reduced_motion(was)
+
+func test_no_lead_for_a_child_who_asked_for_no_motion() -> void:
+	var was: bool = UiFx.reduced_motion()
+	_set_reduced_motion(true)
+	var g := _make_game()
+	_run_lead(g, 200.0, 120)
+	assert_almost_eq(g._camera.position.x, 0.0, 0.0001, "the camera simply follows")
+	g.free()
+	_set_reduced_motion(was)
+
+## A held crow keeps whatever velocity it was stopped with, so the lead must not
+## read it: a camera creeping sideways under a maths board is the drift
+## _settle_camera_for_overlay exists to stop.
+func test_the_lead_waits_while_the_crow_is_held_and_a_respawn_drops_it() -> void:
+	var was: bool = UiFx.reduced_motion()
+	_set_reduced_motion(false)
+	var g := _make_game()
+	_run_lead(g, 200.0, 30)
+	var led: float = g._camera.position.x
+	var board := _open_board(g)
+	_run_lead(g, 200.0, 60)
+	assert_almost_eq(g._camera.position.x, led, 0.0001, "still under a board")
+	board._close()
+	g.hurt_player()
+	_death_beat_of(g).finished.emit()
+	assert_almost_eq(g._camera.position.x, 0.0, 0.0001, "a crow put back at the spawn is not led anywhere")
+	g.free()
+	_set_reduced_motion(was)
+
+## Wiring: the lead is driven from the level's own physics tick.
+func test_walking_for_real_moves_the_lead() -> void:
+	var was: bool = UiFx.reduced_motion()
+	_set_reduced_motion(false)
+	var g := _make_game()
+	Input.action_press("move_right")
+	for i in 40:
+		await Engine.get_main_loop().physics_frame
+	Input.action_release("move_right")
+	assert_true(g._camera.position.x > 0.0, "the view has started to open to the right")
+	assert_eq(g._camera.process_callback, Camera2D.CAMERA2D_PROCESS_PHYSICS, "on the same tick as the crow")
+	g.free()
+	_set_reduced_motion(was)

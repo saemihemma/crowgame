@@ -69,6 +69,8 @@ var _big_coins_found: Array[String] = []
 var _big_coins_in_level := 0
 
 # Tier-2 FX state
+## How far ahead of the crow the camera's target currently sits, in px; signed.
+var _camera_lead := 0.0
 var _shake_time := 0.0
 var _shake_strength := 0.0
 var _flash: ColorRect
@@ -323,6 +325,7 @@ func _setup_camera() -> void:
 		return
 	_camera = Camera2D.new()
 	_camera.name = "Camera"
+	_camera_lead = 0.0
 	var tuning := DataManager.get_dict("CAMERA_TUNING")
 	_camera.position_smoothing_enabled = true
 	_camera.position_smoothing_speed = maxf(1.0, float(tuning.get("followLerp", 0.1)) * 50.0)
@@ -352,7 +355,44 @@ func _setup_camera() -> void:
 
 func _physics_process(delta: float) -> void:
 	_check_pit_death()
+	_update_camera_lead(delta)
 	_update_shake(delta)
+
+## Look-ahead: open the view a little in the direction the crow is walking.
+##
+## The lead moves the camera's TARGET -- its position under the crow -- and not
+## its `offset`. An offset is added after the level limits and the dead zone, so
+## a lead written there shows the void past the edge of the level at its first
+## and last screen and jumps the picture by whatever it is on the frame it
+## changes. A target is just somewhere else to follow: limits clamp it, the dead
+## zone absorbs it (a crow that stops does not get a pan it did not ask for --
+## the target slides back inside the zone and the camera stays where it is), and
+## the camera's own smoothing draws it. `offset` stays the shake's alone.
+##
+## Eased on the physics tick, which is the camera's tick, and written against
+## time so the curve is the same at any tick rate; physics interpolation then
+## draws it between ticks like everything else that walks. Nothing while the
+## crow is held: its velocity is stale then, and a camera drifting under a
+## board is exactly what _settle_camera_for_overlay is there to stop.
+func _update_camera_lead(delta: float) -> void:
+	if not is_instance_valid(_camera) or _player == null or not _player.is_physics_processing():
+		return
+	var tuning := DataManager.get_dict("CAMERA_TUNING")
+	var dz: Dictionary = tuning.get("deadzone", {})
+	# Never further than the dead zone is wide: past that the lead would stand
+	# the crow further from the middle of the screen than the zone itself does.
+	var reach := minf(float(tuning.get("leadAhead", 0.0)), float(dz.get("width", 0.0)))
+	var target := 0.0
+	var vx: float = _player.velocity.x
+	if not UiFx.reduced_motion() and absf(vx) >= float(Config.ui("player/walk_speed_threshold", 10.0)):
+		target = signf(vx) * reach
+	if UiFx.reduced_motion():
+		_camera_lead = 0.0
+	else:
+		var per_tick := clampf(float(tuning.get("leadLerp", 0.05)), 0.0, 1.0)
+		var weight := 1.0 - pow(1.0 - per_tick, delta * float(tuning.get("lerpReferenceHz", 60.0)))
+		_camera_lead = lerpf(_camera_lead, target, weight)
+	_camera.position.x = _camera_lead
 
 ## However the level is left. See EventBus.level_exited.
 func _exit_tree() -> void:
@@ -644,6 +684,11 @@ func _reset_player_to_spawn() -> void:
 	_player.get_motion_state()["vx"] = 0.0
 	_player.get_motion_state()["vy"] = 0.0
 	_player.global_position = spawn_point
+	# Put back standing still, so not led anywhere: whatever lead the crow had
+	# where it fell belongs to that place.
+	_camera_lead = 0.0
+	if is_instance_valid(_camera):
+		_camera.position.x = 0.0
 	# A teleport, so it must not be drawn as movement: with physics interpolation
 	# on, the frames up to the next tick would otherwise show the crow streaking
 	# across the level from where it fell to where it stands.
