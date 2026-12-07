@@ -60,6 +60,13 @@ var _dirty := false
 var _since_dirty := 0.0
 var _in_flight := false
 var _remote_child_id := ""
+## The profile `_remote_child_id` belongs to. Every request that is answered
+## later is checked against this AND against who is active now: two children
+## share one device, and an answer for one must never land on the other.
+var _bound_user := ""
+## Test seam: stands in for the network when set. Called with (method, path,
+## body) and returns what _request returns.
+var _transport := Callable()
 ## Pings earned but not yet accepted by the server. Kept as a COUNT, not as
 ## timestamps: the server stamps its own received_at (a tablet with a wrong date
 ## would otherwise move the owner's dashboard), so the only thing worth carrying
@@ -221,19 +228,29 @@ func redeem_pairing_code(code: String) -> bool:
 ## The mapping is why a second device does not create a duplicate child: the
 ## client mints childId per device ("child-<ms>-<rand>"), so the server is told
 ## the local id and returns the one true child for it.
+##
+## Whatever was bound before is dropped FIRST, on every path out of here. The
+## id used to be assigned on success and never cleared, so a bind that could
+## not complete -- not enrolled, no profile, the request failed -- left the
+## previous child's id in place, and the next upload put the child now playing
+## onto the child who had just handed the tablet over.
 func bind_active_profile() -> void:
-	if not _enrolled:
-		return
 	var profile: Variant = ProfileManager.get_active_profile()
-	if not (profile is Dictionary):
+	var username := String(profile.get("username", "")) if profile is Dictionary else ""
+	# The same child binding again (login, then the startup session check landing
+	# late) keeps what it has; anybody else starts from nothing.
+	if not _enrolled or username == "" or username != _bound_user:
+		unbind()
+	if not _enrolled or username == "":
 		return
+	_bound_user = username
 
 	var cached := String(profile.get(REMOTE_CHILD_KEY, ""))
 	if cached != "":
 		_remote_child_id = cached
 	else:
 		var body := {
-			"displayName": String(profile.get("username", "")),
+			"displayName": username,
 			"legacyChildId": String(profile.get("childId", "")),
 		}
 		# The server fills a missing birth year but never erases one, so sending
@@ -242,15 +259,39 @@ func bind_active_profile() -> void:
 		if birth_year > 0:
 			body["birthYear"] = birth_year
 		var res := await _request(HTTPClient.METHOD_POST, "/family/children", body)
+		# The id in this answer is `username`'s. If somebody else is playing by
+		# now it is neither the live binding nor theirs to have stored.
+		if not _is_serving(username):
+			return
 		if not (res["ok"] and res["json"] is Dictionary):
 			return
 		_remote_child_id = String(res["json"].get("remoteChildId", ""))
 		if _remote_child_id != "":
-			ProfileManager.set_profile_field(
-				String(profile.get("username", "")), REMOTE_CHILD_KEY, _remote_child_id)
+			ProfileManager.set_profile_field(username, REMOTE_CHILD_KEY, _remote_child_id)
 
 	if _remote_child_id != "":
 		await pull_save()
+
+## Forget which server child this device is talking for, and everything queued
+## for them. Called when the child playing stops being the child playing.
+##
+## Nothing is lost by dropping the queue: the local save is authoritative on
+## this device and unconfirmed attempts stay in the child's own pending queue,
+## so the next bind and the next answer send them. Pings are droppable.
+func unbind() -> void:
+	_remote_child_id = ""
+	_bound_user = ""
+	_dirty = false
+	_pending_pings = 0
+	set_process(false)
+
+## Is `username` both the child this is bound to and the child who is active?
+## Asked after every await, before anything in the answer is used.
+func _is_serving(username: String) -> bool:
+	if username == "" or username != _bound_user:
+		return false
+	var active: Variant = ProfileManager.get_active_user()
+	return active != null and String(active) == username
 
 ## The parent report: the server's lifetime, cross-device rollup for one child
 ## (per domain and per problem kind). Empty when this device is not enrolled or
@@ -284,9 +325,14 @@ func push_birth_year(profile: Dictionary, birth_year: int) -> bool:
 
 ## Fetch the authoritative save and adopt it when the server is ahead.
 func pull_save() -> void:
-	if _remote_child_id == "":
+	if _remote_child_id == "" or not _is_serving(_bound_user):
 		return
+	var user := _bound_user
 	var res := await _request(HTTPClient.METHOD_GET, "/children/%s/save" % _remote_child_id, {})
+	# This is `user`'s cloud save. Adopting it replaces the ACTIVE profile's
+	# save, so it is only adopted while `user` is still that profile.
+	if not _is_serving(user):
+		return
 	if not (res["ok"] and res["json"] is Dictionary):
 		return  # 404 simply means this child has no cloud save yet.
 	var remote: Dictionary = res["json"]
@@ -324,6 +370,11 @@ func _notification(what: int) -> void:
 func flush_now() -> void:
 	if not _enrolled or _remote_child_id == "" or _in_flight or not _dirty:
 		return
+	# The save about to be sent is the ACTIVE profile's. If that is not the child
+	# this is bound to, it would be uploaded under somebody else's id.
+	if not _is_serving(_bound_user):
+		return
+	var user := _bound_user
 	_in_flight = true
 	_dirty = false
 	set_process(false)
@@ -342,17 +393,28 @@ func flush_now() -> void:
 	})
 	_in_flight = false
 
+	# Everything below acts on whoever is active NOW, and the request was sent
+	# for `user`. If the tablet changed hands while it was in the air, only the
+	# part that is keyed by the sender's own id may still run.
+	var same_child := _is_serving(user)
+
 	if not (res["ok"] and res["json"] is Dictionary):
 		# Nothing is lost: the local save is authoritative on this device and the
-		# attempts stay queued. Mark dirty again so the next debounce retries.
-		_dirty = true
-		set_process(true)
+		# attempts stay queued. Mark dirty again so the next debounce retries --
+		# for the child who sent it, never for whoever is playing now.
+		if same_child:
+			_dirty = true
+			set_process(true)
 		sync_finished.emit(false)
 		return
 
 	var body: Dictionary = res["json"]
-	# Clear ONLY the attempts the server confirmed durable.
+	# Clear ONLY the attempts the server confirmed durable. Safe after a switch:
+	# the queue is keyed by the sender's local id, captured before the request.
 	LearnerSyncService.confirm_attempts(local_child_id, body.get("appliedAttemptIds", []))
+	if not same_child:
+		sync_finished.emit(true)
+		return
 
 	# Pings ride along AFTER the save, on the same flush, so ordinary play costs
 	# no extra request cadence -- and if this one fails they stay pending, which
@@ -376,10 +438,15 @@ func _flush_pings() -> void:
 	if _pending_pings <= 0 or _remote_child_id == "":
 		return
 	var sending := _pending_pings
+	var user := _bound_user
 	var res := await _request(HTTPClient.METHOD_POST, "/play/pings", {
 		"childId": _remote_child_id,
 		"count": sending,
 	})
+	# The count below is the current child's. An answer about the previous
+	# child's pings must not be subtracted from it, or re-queued against it.
+	if not _is_serving(user):
+		return
 	if res["ok"]:
 		_pending_pings = maxi(0, _pending_pings - sending)
 		return
@@ -410,6 +477,9 @@ func _local_child_id() -> String:
 ## Minimal JSON helper. Cookies are attached by the browser, so there is no
 ## Authorization header to build and no token to leak.
 func _request(method: int, path: String, body: Variant) -> Dictionary:
+	if _transport.is_valid():
+		@warning_ignore("redundant_await")
+		return await _transport.call(method, path, body)
 	var http := HTTPRequest.new()
 	http.timeout = REQUEST_TIMEOUT
 	add_child(http)

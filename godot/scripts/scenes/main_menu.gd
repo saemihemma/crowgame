@@ -407,5 +407,10 @@ func _on_progress() -> void:
 	SceneRouter.goto("progress")
 
 func _on_switch_user() -> void:
+	# Send what this child has not uploaded yet while they are still the one
+	# logged in, then let go of their server id: the next child to log in must
+	# not inherit it. Neither waits -- the request is built before this returns.
+	CloudSync.flush_now()
+	CloudSync.unbind()
 	ProfileManager.logout()
 	SceneRouter.goto("login")
