@@ -193,6 +193,7 @@ func _load_level(key: String) -> void:
 	_in_beat = false
 	_has_safe_ground = false
 	_ground_time = 0.0
+	_reset_assist_for(key)
 	# Resolved BEFORE anything spawns: the door asks this every frame, and a door
 	# that spawned into a not-yet-known requirement would count as unlocked for
 	# the frame it took to find out.
@@ -615,8 +616,15 @@ func _count_big_coins() -> int:
 func hurt_player() -> void:
 	if respawning or transitioning or _overlay_up():
 		return
-	lives -= 1
-	EventBus.lives_changed.emit(lives)
+	# The silent assist: a last heart that is owed a save takes the hit and
+	# stays. Everything else about the hit is the same -- the sound, the pulse,
+	# the stumble -- and nothing says a heart was spared; the HUD is not told
+	# because the number it shows has not changed.
+	if lives == 1 and _last_heart_saves_left > 0:
+		_last_heart_saves_left -= 1
+	else:
+		lives -= 1
+		EventBus.lives_changed.emit(lives)
 	EventBus.player_hurt.emit()
 	AudioManager.play_event("hurt")
 	# Gate B9: a child who asked for no motion gets no shake. The vignette is
@@ -651,6 +659,7 @@ func _stumble() -> void:
 	add_child(beat)
 
 func player_die() -> void:
+	_deaths_in_level += 1
 	respawning = true
 	transitioning = true
 	_in_beat = true
@@ -749,13 +758,51 @@ func _reset_player_to_spawn() -> void:
 	# across the level from where it fell to where it stands.
 	_player.reset_physics_interpolation()
 
+# --- The silent assist ---------------------------------------------
+# A child who keeps losing every heart in one level meets exactly the same level
+# every time, and the cost of the last heart is the heaviest thing in the game.
+# The maths side already answers repeated failure by easing off without saying
+# so (a silent demotion); this is the same rule for the platforming. It does not
+# touch what the last heart costs -- it makes that cost a little harder to reach
+# for a child who has already paid it more than once.
+#
+# OFF unless combat_tuning assist/last_heart_extra_hits is above 0.
+
+## How many times every heart has been lost on `_deaths_level_key` in a row.
+var _deaths_in_level := 0
+var _deaths_level_key := ""
+## Hits the last heart will still survive on this load of the level.
+var _last_heart_saves_left := 0
+
+func _assist_num(key: String, default: int) -> int:
+	return int(Config.get_value("COMBAT_TUNING", "assist/%s" % key, default))
+
+## Whether this level has been lost often enough to be eased.
+func _assist_eased() -> bool:
+	return _assist_num("last_heart_extra_hits", 0) > 0 \
+		and _deaths_in_level >= _assist_num("deaths_before_ease", 2)
+
+## Called on every level load. A different level starts the count again; the
+## same one, reloaded after a loss, keeps it and is owed its saves afresh.
+func _reset_assist_for(key: String) -> void:
+	if key != _deaths_level_key:
+		_deaths_level_key = key
+		_deaths_in_level = 0
+	_last_heart_saves_left = _assist_num("last_heart_extra_hits", 0) if _assist_eased() else 0
+
+## How many blinks of safety follow a stumble.
+func _invuln_blinks() -> int:
+	if _assist_eased():
+		return _assist_num("eased_invuln_blinks", 10)
+	return int(Config.fx("invuln_blinks", 5))
+
 func _blink_invuln() -> void:
 	if _player == null:
 		respawning = false
 		return
 	var sprite: Node = _player.get_node_or_null("Sprite")
 	var tw := create_tween()
-	for i in int(Config.fx("invuln_blinks", 5)):
+	for i in _invuln_blinks():
 		if sprite:
 			tw.tween_property(sprite, "modulate:a", 0.3, 0.1)
 			tw.tween_property(sprite, "modulate:a", 1.0, 0.1)

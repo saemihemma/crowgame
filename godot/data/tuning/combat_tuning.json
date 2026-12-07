@@ -5,6 +5,12 @@
   "knockback_force": 200,
   "invulnerability_ms": 1500,
   "damage_flash_duration": 200,
+  "_assist": "The silent assist. last_heart_extra_hits is the switch for ALL of it: 0 (what ships -- the owner has not agreed to it yet) means none of this happens. Above 0: once a child has lost every heart in the same level deaths_before_ease times, that level gets quietly kinder for as long as they stay on it -- the blink after a stumble lasts eased_invuln_blinks instead of fx_tuning invuln_blinks, and on each restart the last heart survives that many hits it would otherwise be lost to (the stumble plays, the heart stays). No HUD, no text, no sound says so, the same rule as a silent demotion in the maths. A different level starts the count again. What losing the last heart costs is not changed by any of this.",
+  "assist": {
+    "deaths_before_ease": 2,
+    "eased_invuln_blinks": 10,
+    "last_heart_extra_hits": 0
+  },
   "_hazard": "A spike zone. spike_tip_px and spike_base_px are how tall and how wide each drawn tooth is; the hurt area is the row of teeth and nothing else, shrunk by hurt_inset_px at the top and at both ends so the very tips and the outer slopes are forgiven. Raise hurt_inset_px to make spikes more lenient; it never shrinks the hurt area below half the teeth.",
   "hazard": {
     "spike_tip_px": 16,

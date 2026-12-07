@@ -895,3 +895,100 @@ func test_a_new_level_forgets_the_last_levels_ground() -> void:
 	g._load_level("level_02")
 	assert_true(not g._has_safe_ground, "and dropped with the level it was in")
 	g.free()
+
+# ─── The silent assist ────────────────────────────────────
+# After a child has lost every heart in one level `assist/deaths_before_ease`
+# times, the level quietly gets a little kinder: a longer blink after a stumble,
+# and the last heart takes `assist/last_heart_extra_hits` hits it would not
+# otherwise survive. Nothing announces it. It ships OFF (extra hits 0), and what
+# losing the last heart costs is not touched by any of it (test_progress).
+
+func _set_last_heart_extra_hits(n: int) -> int:
+	var combat: Dictionary = DataManager.get_dict("COMBAT_TUNING")
+	var assist: Dictionary = combat.get("assist", {})
+	combat["assist"] = assist
+	var was := int(assist.get("last_heart_extra_hits", 0))
+	assist["last_heart_extra_hits"] = n
+	return was
+
+## Lose the last heart and come back, as the game does it: the beat ends, the
+## level reloads on the same key.
+func _die_and_reload(g: Node2D) -> void:
+	g.lives = 1
+	g.respawning = false
+	g.hurt_player()
+	var beat := _death_beat_of(g)
+	beat.finished.emit()
+	beat.free()
+	await Engine.get_main_loop().process_frame
+	await Engine.get_main_loop().process_frame
+
+func test_the_assist_ships_switched_off() -> void:
+	var f := FileAccess.open("res://data/tuning/combat_tuning.json", FileAccess.READ)
+	var combat: Dictionary = JSON.parse_string(f.get_as_text())
+	f.close()
+	var assist: Dictionary = combat.get("assist", {})
+	assert_eq(int(assist.get("last_heart_extra_hits", -1)), 0, "the owner has not agreed to it yet")
+	assert_eq(int(assist.get("deaths_before_ease", -1)), 2, "eases after the second loss")
+	assert_eq(int(assist.get("eased_invuln_blinks", -1)), 10, "to a blink twice as long")
+
+func test_switched_off_the_last_heart_is_lost_exactly_as_before() -> void:
+	var was := _set_last_heart_extra_hits(0)
+	var g := _make_game()
+	await _die_and_reload(g)
+	await _die_and_reload(g)
+	assert_eq(g._deaths_in_level, 2, "two losses counted")
+	assert_eq(g._invuln_blinks(), int(Config.fx("invuln_blinks")), "the blink is the ordinary one")
+	g.lives = 1
+	g.hurt_player()
+	assert_eq(g.lives, 0, "the last heart goes on the first hit")
+	assert_true(g.transitioning, "and the level restarts")
+	g.free()
+	_set_last_heart_extra_hits(was)
+
+func test_after_two_losses_the_last_heart_takes_one_hit_and_only_one() -> void:
+	var was := _set_last_heart_extra_hits(1)
+	var g := _make_game()
+	# First time through there is no help at all.
+	g.lives = 1
+	assert_eq(g._last_heart_saves_left, 0, "no help on a first attempt")
+	await _die_and_reload(g)
+	assert_eq(g._last_heart_saves_left, 0, "nor on the second")
+	await _die_and_reload(g)
+	assert_eq(g.lives, 3, "a fresh level after the second loss")
+	assert_eq(g._invuln_blinks(), 10, "now with the longer blink")
+	var announced := [0]
+	var cb := func(_l): announced[0] += 1
+	EventBus.lives_changed.connect(cb)
+	g.lives = 1
+	g.hurt_player()
+	assert_eq(g.lives, 1, "the last heart takes the hit and stays")
+	assert_eq(announced[0], 0, "and the HUD is told nothing, because nothing changed")
+	assert_true(not g.transitioning, "no restart")
+	var beat := _death_beat_of(g)
+	assert_true(beat != null and beat._kind == DeathBeat.Kind.STUMBLE, "it plays as an ordinary stumble")
+	beat.finished.emit()
+	beat.free()
+	g.respawning = false
+	g.hurt_player()
+	assert_eq(g.lives, 0, "the next one takes it")
+	assert_true(g.transitioning, "and the level restarts as it always has")
+	EventBus.lives_changed.disconnect(cb)
+	g.free()
+	_set_last_heart_extra_hits(was)
+
+func test_the_help_is_per_level_and_a_new_level_starts_without_it() -> void:
+	var was := _set_last_heart_extra_hits(1)
+	var g := _make_game()
+	await _die_and_reload(g)
+	await _die_and_reload(g)
+	assert_eq(g._last_heart_saves_left, 1, "eased on the level it kept losing")
+	g._load_level("level_02")
+	assert_eq(g._deaths_in_level, 0, "a different level starts the count again")
+	assert_eq(g._last_heart_saves_left, 0, "with no help")
+	assert_eq(g._invuln_blinks(), int(Config.fx("invuln_blinks")), "and the ordinary blink")
+	g.lives = 1
+	g.hurt_player()
+	assert_eq(g.lives, 0, "where the last heart is lost as today")
+	g.free()
+	_set_last_heart_extra_hits(was)
