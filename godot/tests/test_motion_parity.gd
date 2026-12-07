@@ -53,9 +53,11 @@ func test_motion_parity() -> void:
 ## never report a jump at all.
 const JUMP_TICKS := {
 	"full_jump_arc": [0],
-	"variable_short_hop": [0],
+	"tap_jump_is_full_height": [0],
 	"coyote_jump": [3],
+	"coyote_tap_full_height": [3],
 	"jump_buffer_then_land": [2],
+	"buffered_tap_full_height": [2],
 	"sprint_jump_keeps_speed": null,  # jumps once; the tick is the fixture's business
 }
 
@@ -79,3 +81,56 @@ func test_the_jump_tick_is_reported_exactly_once() -> void:
 			assert_eq(fired.size(), 1, "%s jumps once" % scenario)
 		else:
 			assert_eq(fired, JUMP_TICKS[scenario], "%s reports its jump on the tick it starts" % scenario)
+
+## One button, one height. However a jump starts -- held from the ground, tapped
+## from the ground, tapped a moment late off a ledge (coyote), tapped a moment
+## early before landing (buffered) -- it rises exactly as far, and that distance
+## is the one tools/check_level_reachability.py builds every level against.
+##
+## It used to be three heights. Letting go early was meant to cut the ascent, but
+## the cut could not fire on a jump from the floor, so it only ever landed on the
+## two forgiveness cases: 145px held or tapped from the ground, 54px for a late
+## tap, 37px for an early one. The children those windows exist for were the only
+## ones it punished.
+const FULL_ARC := "full_jump_arc"
+## (coyote_jump and jump_buffer_then_land are not here only because they are
+## older scenarios that stop before the apex, and their frames are not ours to
+## lengthen.)
+const SAME_HEIGHT_AS_FULL_ARC := [
+	"tap_jump_is_full_height", "coyote_tap_full_height", "buffered_tap_full_height",
+]
+
+func test_every_jump_rises_the_same_distance() -> void:
+	var full := _rise_of(FULL_ARC)
+	var v := float(_tuning["jumpVelocity"])
+	# Sanity against the closed form the reachability guard uses, v^2 / 2g: the
+	# stepped integration lands a few pixels above it and never below.
+	assert_true(full >= v * v / (2.0 * PlayerMotion.WORLD_GRAVITY * float(_tuning["gravityScale"])),
+		"the full arc reaches at least the height levels are checked against (got %.2f)" % full)
+	for scenario in SAME_HEIGHT_AS_FULL_ARC:
+		assert_almost_eq(_rise_of(scenario), full, 1e-4, "%s rises as far as a held jump from the ground" % scenario)
+
+## How far above its take-off point a scenario's jump gets: the y the crow had
+## going into the tick the impulse fired, minus the highest y it reaches after.
+## -1 if the scenario does not exist or never jumps, which no rise can equal.
+func _rise_of(scenario: String) -> float:
+	var dt := float(_fix["dt"])
+	for sc in _fix["scenarios"]:
+		if String(sc["name"]) != scenario:
+			continue
+		var state := PlayerMotion.new_state()
+		var y := 0.0
+		var takeoff_y := 0.0
+		var top_y := 0.0
+		var jumped := false
+		for input in sc["ticks"]:
+			var y_before := y
+			if PlayerMotion.compute_velocity(state, input, bool(input.get("on_floor", false)), _tuning, dt):
+				jumped = true
+				takeoff_y = y_before
+				top_y = y_before
+			y += float(state["vy"]) * dt
+			if jumped:
+				top_y = minf(top_y, y)
+		return takeoff_y - top_y if jumped else -1.0
+	return -1.0

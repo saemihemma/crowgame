@@ -4,19 +4,21 @@ class_name PlayerMotion
 ##
 ## Replicates the Phaser Arcade integration of the retired original, so
 ## the crow feels identical: per-tick acceleration, linear drag (reduced in air),
-## manual maxSpeed clamp, coyote time, jump buffer, variable jump height,
-## world gravity + terminal-velocity cap. The CharacterBody2D node (player.gd)
+## manual maxSpeed clamp, coyote time, jump buffer, world gravity +
+## terminal-velocity cap. Every jump is the same full arc: there is no
+## release-to-cut (see the note at the jump below). The CharacterBody2D node (player.gd)
 ## calls compute_velocity() each physics tick, then move_and_slide().
 ##
 ## Order mirrors Phaser's frame order (physics gravity runs before user code, so
 ## gravity is applied before the jump override): timers -> horizontal accel/drag
-## + maxSpeed clamp -> gravity -> jump override -> variable-jump cut -> terminal
-## clamp. Constants come from data/tuning/player_base.json (world gravity 800).
+## + maxSpeed clamp -> gravity -> jump override -> terminal clamp. Constants come from data/tuning/player_base.json (world gravity 800).
 
 const WORLD_GRAVITY := 800.0
 
 ## state: { vx, vy, coyote_ms, jump_buffer_ms, is_jumping }  (mutated in place)
 ## input: { left, right, jump_just_pressed, jump_held, sprint }
+##        (jump_held is accepted and not read: how long the button stays down
+##        no longer changes the jump.)
 ## tuning: player_base.json dict (accel, drag, maxSpeed, jumpVelocity, coyoteMs,
 ##         jumpBufferMs, gravityScale, terminalVelocity)
 ##
@@ -178,11 +180,16 @@ static func compute_velocity(state: Dictionary, input: Dictionary, on_floor: boo
 		state["coyote_ms"] = 0.0
 		state["is_jumping"] = true
 
-	# --- Variable jump height: release early -> cut ascent ---
-	if bool(state["is_jumping"]) and not input.get("jump_held", false) and vy < -100.0:
-		vy = vy * 0.5
-		state["is_jumping"] = false
-
+	# ONE BUTTON, ONE HEIGHT. There used to be a release-to-cut here: let go
+	# early and the ascent was halved. It never worked on a jump from the floor
+	# (is_jumping is cleared just below on the tick it is set), so the only jumps
+	# it ever shortened were the two forgiveness cases -- 54px for a coyote tap,
+	# 37px for a buffered one, against 145px from the ground. A child who pressed
+	# a moment late or a moment early got a quarter of a jump. Every jump is now
+	# the full arc, which is also the only arc check_level_reachability.py has
+	# ever assumed. `is_jumping` is kept as a fact about the state (true from a
+	# jump that starts in the air until the next floor); nothing reads it to
+	# change the motion.
 	if on_floor:
 		state["is_jumping"] = false
 

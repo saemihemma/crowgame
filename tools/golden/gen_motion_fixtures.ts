@@ -2,8 +2,9 @@
  * Golden-value generator for player movement-feel parity.
  *
  * Implements the Arcade-style integration model mirrored by player_motion.gd
- * (gravity -> accel/drag -> maxSpeed clamp -> jump override -> variable-jump cut
- * -> terminal clamp) as a standalone reference, runs scripted input sequences,
+ * (gravity -> accel/drag -> maxSpeed clamp -> jump override -> terminal clamp;
+ * every jump is the full arc, releasing early cuts nothing) as a standalone
+ * reference, runs scripted input sequences,
  * and emits godot/tests/fixtures/motion_fixtures.json. player_motion.gd must
  * reproduce vx/vy and timers tick-for-tick (the in-engine collision feel is
  * validated visually via the Web build).
@@ -74,10 +75,7 @@ function step(s: State, input: Input, dt: number): void {
     s.coyote_ms = 0;
     s.is_jumping = true;
   }
-  if (s.is_jumping && !input.jump_held && s.vy < -100) {
-    s.vy *= 0.5;
-    s.is_jumping = false;
-  }
+  // No release-to-cut: one button, one height. See player_motion.gd.
   if (onFloor) s.is_jumping = false;
 
   s.vy = Math.max(-tuning.terminalVelocity, Math.min(tuning.terminalVelocity, s.vy));
@@ -100,10 +98,12 @@ const scenarios: Scenario[] = [
     ...rep(45, { jump_held: true }),
     ...rep(20, { on_floor: true }),
   ]},
-  { name: 'variable_short_hop', ticks: [
+  // Was `variable_short_hop`. Its frames never differed from full_jump_arc's:
+  // the cut it was named for could not fire on a jump from the ground.
+  { name: 'tap_jump_is_full_height', ticks: [
     { jump_just_pressed: true, jump_held: true, on_floor: true },
     ...rep(5, { jump_held: true }),
-    ...rep(40, {}),       // release jump early -> ascent cut
+    ...rep(40, {}),       // released early: still the full arc
     ...rep(10, { on_floor: true }),
   ]},
   { name: 'coyote_jump', ticks: [
@@ -118,6 +118,22 @@ const scenarios: Scenario[] = [
     {},
     { on_floor: true, jump_held: true },            // lands within buffer -> jumps
     ...rep(20, { jump_held: true }),
+  ]},
+  // The two forgiveness windows, TAPPED. These are the jumps the old cut
+  // shortened (to 54px and 37px against 145px); both are now the full arc.
+  { name: 'coyote_tap_full_height', ticks: [
+    { on_floor: true },
+    {},
+    {},
+    { jump_just_pressed: true, jump_held: true },  // a moment late, off the ledge
+    ...rep(2, { jump_held: true }),
+    ...rep(45, {}),                                // let go after three frames
+  ]},
+  { name: 'buffered_tap_full_height', ticks: [
+    { jump_just_pressed: true, jump_held: true },  // a moment early, still falling
+    {},                                            // and already let go
+    { on_floor: true },                            // lands inside the buffer -> jumps, button up
+    ...rep(45, {}),
   ]},
   { name: 'run_left_air_drag', ticks: [
     ...rep(15, { left: true, on_floor: true }),
