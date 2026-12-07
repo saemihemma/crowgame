@@ -34,7 +34,11 @@ if [ -z "$APP_NAME" ]; then
 fi
 USER_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/$APP_NAME"
 reset_store() {
-	rm -f "$USER_DATA/crow_localstorage.json"
+	# The store, the temp file a write goes through, and any damaged store that
+	# was set aside: Persistence recovers from the temp file when the store is
+	# missing, so leaving it behind would not be a reset.
+	rm -f "$USER_DATA/crow_localstorage.json" "$USER_DATA/crow_localstorage.json.tmp" \
+		"$USER_DATA"/crow_localstorage.corrupt*.json
 }
 
 # NOTE: deliberately NOT `set -e`. With it, the script aborted at the first
