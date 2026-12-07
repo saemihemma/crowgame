@@ -61,23 +61,18 @@ const NEUTRAL_CHROMA := 24.0
 ## Below this alpha a pixel is not really drawn.
 const MIN_ALPHA := 0.784  # 200/255
 
-## sugarstorm is a KNOWN, MEASURED failure, waived here rather than by lowering
-## FLOOR for everyone — a floor loose enough to admit 0.384 would admit foreign
-## art too, and the gate would be decorative.
+## Worlds excused from the floor, with the reason. Empty, and it should stay
+## empty: a waiver is taken here rather than by lowering FLOOR for everyone,
+## because a floor loose enough to admit one off-palette sheet admits foreign
+## art too, and the gate becomes decorative.
 ##
-## Its tileset is drawn in a plum family its theme never declares:
-##
-##   #613049   1640 px   45.6 from the nearest palette entry
-##   #94496f    216 px   54.5
-##   #99872e      8 px   71.1
-##
-## Either the art is off-palette or theme_sugarstorm.json is missing those
-## entries; that is an art call, not a code one. Delete this entry when it is
-## made — the assertion below will then hold sugarstorm to the same bar as the
-## rest, and test_waiver_list_stays_honest fails if it is waived while passing.
-const WAIVED := {
-	"sugarstorm": "tileset uses an undeclared plum family (#613049 x1640 px, 45.6 off)",
-}
+## sugarstorm was waived until its tileset was redrawn. The old sheet shaded
+## pink toward black, which is a plum family (#613049, 1640 px, 45.6 off) the
+## theme never declares, and scored 0.384. The art call was made in favour of
+## the token file: the redraw takes every dark from the theme's own purples,
+## and it is held to the same bar as the rest. test_waiver_list_stays_honest
+## fails if a world is ever waived while passing.
+const WAIVED := {}
 
 
 func _palette_of(world: String) -> Array:
